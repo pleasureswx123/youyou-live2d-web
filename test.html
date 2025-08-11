@@ -1,0 +1,5097 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>悠悠 - AI助手</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      background: #f7f7f8;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 用户登录界面 */
+    .login-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .login-modal {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 400px;
+      width: 90%;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      animation: loginFadeIn 0.3s ease-out;
+    }
+
+    @keyframes loginFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .login-header h2 {
+      color: #1f2937;
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .login-header p {
+      color: #6b7280;
+      font-size: 14px;
+    }
+
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-group label {
+      color: #374151;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .form-group input {
+      padding: 12px 16px;
+      border: 2px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .form-group input:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .user-suggestions {
+      max-height: 120px;
+      overflow-y: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      background: white;
+      display: none;
+    }
+
+    .user-suggestion {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f3f4f6;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .user-suggestion:hover {
+      background: #f9fafb;
+    }
+
+    .user-suggestion:last-child {
+      border-bottom: none;
+    }
+
+    .suggestion-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .suggestion-name {
+      font-weight: 500;
+      color: #1f2937;
+    }
+
+    .suggestion-id {
+      font-size: 12px;
+      color: #6b7280;
+    }
+
+    .suggestion-badge {
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    .login-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .login-btn {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .login-btn-primary {
+      background: #3b82f6;
+      color: white;
+    }
+
+    .login-btn-primary:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+    }
+
+    .login-btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      border: 1px solid #d1d5db;
+    }
+
+    .login-btn-secondary:hover {
+      background: #e5e7eb;
+    }
+
+    .login-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .loading-spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid transparent;
+      border-top: 2px solid currentColor;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .login-status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      text-align: center;
+      display: none;
+    }
+
+    .login-status.success {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    .login-status.error {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+    }
+
+    .app-container {
+      display: flex;
+      height: 100vh;
+    }
+
+    /* 侧边栏 */
+    .sidebar {
+      width: 260px;
+      background: #202123;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #565869;
+    }
+
+    .sidebar-header {
+      padding: 18px 12px;
+      border-bottom: 1px solid #565869;
+    }
+
+    .sidebar-header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #ffffff;
+      margin: 0;
+    }
+
+    .user-info {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 12px;
+      margin: 12px 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .user-info h3 {
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .user-info p {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 12px;
+      margin: 0;
+    }
+
+    /* 用户操作按钮样式 */
+    .user-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .sync-btn {
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .sync-btn:hover {
+      background: #0056b3;
+      transform: translateY(-1px);
+    }
+
+    .sync-btn:active {
+      transform: translateY(0);
+    }
+
+    .sync-btn:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .switch-user-btn {
+      background: #28a745;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .switch-user-btn:hover {
+      background: #218838;
+      transform: translateY(-1px);
+    }
+
+    .switch-user-btn:active {
+      transform: translateY(0);
+    }
+
+    .sync-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.7);
+      padding: 4px 0;
+    }
+
+    .sync-time {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .online-indicator {
+      font-size: 12px;
+      margin-left: 4px;
+    }
+
+    .online-indicator.online {
+      color: #28a745;
+    }
+
+    .online-indicator.offline {
+      color: #dc3545;
+    }
+
+    .sync-status {
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      text-align: center;
+      margin-top: 5px;
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    .sync-status.loading {
+      background: rgba(255, 243, 205, 0.9);
+      color: #856404;
+      border: 1px solid #ffeaa7;
+    }
+
+    .sync-status.success {
+      background: rgba(212, 237, 218, 0.9);
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .sync-status.error {
+      background: rgba(248, 215, 218, 0.9);
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* 用户切换弹窗样式 */
+    .switch-user-content {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .quick-switch-section h4,
+    .new-user-section h4 {
+      margin: 0 0 10px 0;
+      color: #333;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .recent-users-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      background: #f8f9fa;
+    }
+
+    .user-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e9ecef;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .user-item:hover {
+      background: #e9ecef;
+    }
+
+    .user-item:last-child {
+      border-bottom: none;
+    }
+
+    .user-item-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .user-item-name {
+      font-weight: 500;
+      color: #333;
+      font-size: 14px;
+    }
+
+    .user-item-id {
+      font-size: 11px;
+      color: #666;
+    }
+
+    .user-item-time {
+      font-size: 10px;
+      color: #999;
+    }
+
+    .loading-text {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+      font-size: 12px;
+    }
+
+    .no-users-text {
+      text-align: center;
+      padding: 20px;
+      color: #999;
+      font-size: 12px;
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      padding: 12px;
+      background: white;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #374151;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: all 0.2s;
+    }
+
+    .new-chat-btn:hover {
+      background: #f9fafb;
+    }
+
+    .sidebar-content {
+      flex: 1;
+      padding: 8px;
+      overflow-y: auto;
+    }
+
+    .system-status {
+      padding: 16px 12px;
+      border-top: 1px solid #565869;
+      font-size: 12px;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    .status-dot.online {
+      background: #10b981;
+    }
+
+    .status-dot.warning {
+      background: #f59e0b;
+    }
+
+    .control-panel {
+      padding: 16px 0;
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 16px;
+    }
+
+    .control-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .control-item label {
+      font-size: 14px;
+      color: #374151;
+    }
+
+    .control-btn {
+      padding: 6px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: white;
+      font-size: 12px;
+      color: #374151;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .control-btn:hover {
+      background: #f3f4f6;
+    }
+
+    .control-btn.active {
+      background: #111827;
+      color: white;
+      border-color: #111827;
+    }
+
+    /* 主动对话控制样式 */
+    .proactive-chat-controls {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .proactive-info {
+      margin-bottom: 12px;
+    }
+
+    .proactive-info p {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1f2937;
+      margin: 0 0 4px 0;
+    }
+
+    .proactive-info small {
+      font-size: 11px;
+      color: #6b7280;
+      display: block;
+      line-height: 1.3;
+    }
+
+    .silence-control {
+      margin: 12px 0;
+    }
+
+    .silence-control label {
+      font-size: 12px;
+      color: #6b7280;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .silence-slider {
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #e5e7eb;
+      outline: none;
+      -webkit-appearance: none;
+      margin-bottom: 8px;
+    }
+
+    .silence-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #111827;
+      cursor: pointer;
+    }
+
+    .control-btn.small {
+      font-size: 11px;
+      padding: 4px 8px;
+      height: auto;
+      min-height: 24px;
+    }
+
+    .interval-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #111827;
+      cursor: pointer;
+      border: none;
+    }
+
+    .proactive-status {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .proactive-status.enabled {
+      color: #059669;
+    }
+
+    /* 主聊天区域 */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: white;
+    }
+
+    /* 右侧活动面板 */
+    .activity-panel {
+      width: 320px;
+      background: #f8f9fa;
+      border-left: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .activity-header {
+      padding: 16px;
+      border-bottom: 1px solid #e5e7eb;
+      background: white;
+    }
+
+    .activity-header h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .activity-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .activity-section {
+      background: white;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .activity-section h4 {
+      margin: 0 0 12px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .activity-section-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+    }
+
+    .profile-progress {
+      margin-bottom: 12px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #f3f4f6;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #1d4ed8);
+      transition: width 0.3s ease;
+    }
+
+    .progress-text {
+      font-size: 12px;
+      color: #6b7280;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .info-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 13px;
+    }
+
+    .info-item:last-child {
+      border-bottom: none;
+    }
+
+    .info-label {
+      color: #6b7280;
+      font-weight: 500;
+    }
+
+    .info-value {
+      color: #1f2937;
+      font-weight: 400;
+    }
+
+    .status-badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .status-collected {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status-pending {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .memory-item {
+      padding: 8px 12px;
+      background: #f9fafb;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .memory-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .memory-type {
+      font-weight: 500;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+
+    .memory-content {
+      color: #6b7280;
+      line-height: 1.4;
+    }
+
+    .activity-timestamp {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+
+    .no-data {
+      text-align: center;
+      color: #9ca3af;
+      font-size: 12px;
+      padding: 20px;
+    }
+
+    .chat-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #e5e5e5;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #202123;
+    }
+
+    .model-info {
+      font-size: 14px;
+      color: #6e6e80;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .thinking-indicator {
+      padding: 4px 8px;
+      background: #f0f0f0;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+
+    .thinking-indicator.enabled {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+      background: white;
+    }
+
+    .message {
+      width: 100%;
+      padding: 16px 0;
+    }
+
+    .message:not(:last-child) {
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .message-wrapper {
+      max-width: 768px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .message.user {
+      background: #f7f7f8;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 28px;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .avatar.user {
+      background: #f3f4f6;
+      color: #6b7280;
+      border: 1px solid #e5e7eb;
+    }
+
+    .avatar.bot {
+      background: #f3f4f6;
+      color: #6b7280;
+      border: 1px solid #e5e7eb;
+    }
+
+    .message-content {
+      flex: 1;
+      line-height: 1.6;
+      color: #374151;
+      font-size: 15px;
+      word-wrap: break-word;
+    }
+
+    .message-content p {
+      margin: 0 0 8px 0;
+    }
+
+    .message-content p:last-child {
+      margin-bottom: 0;
+    }
+
+    .message-content pre {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 8px 0;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 14px;
+    }
+
+    .message-content code {
+      background: #f1f5f9;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 14px;
+    }
+
+    .image-preview-msg {
+      max-width: 300px;
+      max-height: 300px;
+      border-radius: 8px;
+      margin: 8px 0;
+      display: block;
+    }
+
+    .file-attachment {
+      background: #f3f4f6;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin: 4px 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: #6b7280;
+    }
+
+    /* 输入区域 */
+    .input-area {
+      padding: 24px;
+      background: white;
+      border-top: 1px solid #e5e5e5;
+    }
+
+    .input-container {
+      max-width: 768px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .input-wrapper {
+      background: white;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-wrapper:focus-within {
+      border-color: #10a37f;
+      box-shadow: 0 2px 6px rgba(16, 163, 127, 0.1);
+    }
+
+    .file-upload-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: #f3f4f6;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #6b7280;
+      transition: all 0.2s;
+    }
+
+    .file-upload-btn:hover {
+      background: #e5e7eb;
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .message-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      resize: none;
+      font-size: 16px;
+      line-height: 1.5;
+      max-height: 120px;
+      min-height: 24px;
+      font-family: inherit;
+    }
+
+    .send-btn {
+      padding: 6px 16px;
+      background: #111827;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .send-btn:hover {
+      background: #1f2937;
+    }
+
+    .send-btn:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    /* ASR录音按钮样式 */
+    .asr-btn {
+      padding: 6px 12px;
+      background: #10b981;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.2s;
+      margin-right: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .asr-btn:hover {
+      background: #059669;
+    }
+
+    .asr-btn.recording {
+      background: #dc2626;
+      animation: pulse 1s infinite;
+    }
+
+    .asr-btn.recording:hover {
+      background: #b91c1c;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+      }
+      50% {
+        transform: scale(1.05);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    /* ASR状态指示器 */
+    .asr-status {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+    }
+
+    .asr-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .asr-wave {
+      width: 16px;
+      height: 16px;
+      background: #10b981;
+      border-radius: 50%;
+      animation: wave 1.5s ease-in-out infinite;
+    }
+
+    @keyframes wave {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.2);
+        opacity: 0.7;
+      }
+    }
+
+    #asrText {
+      font-size: 13px;
+      color: #047857;
+      font-weight: 500;
+    }
+
+    .file-preview {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .file-preview img {
+      max-width: 60px;
+      max-height: 60px;
+      border-radius: 4px;
+    }
+
+    .file-info {
+      flex: 1;
+    }
+
+    .file-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    .file-size {
+      font-size: 12px;
+      color: #6b7280;
+    }
+
+    .remove-file-btn {
+      background: none;
+      border: none;
+      color: #ef4444;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+    }
+
+    .remove-file-btn:hover {
+      background: #fef2f2;
+    }
+
+    .typing-indicator {
+      display: none;
+      padding: 16px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .typing-dots {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      background: #9ca3af;
+      border-radius: 50%;
+      animation: typing 1.4s infinite;
+    }
+
+    .typing-dot:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-dot:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes typing {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.4;
+      }
+      30% {
+        transform: translateY(-8px);
+        opacity: 1;
+      }
+    }
+
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        left: -260px;
+        z-index: 1000;
+        transition: left 0.3s;
+      }
+
+      .sidebar.open {
+        left: 0;
+      }
+
+      .main-content {
+        width: 100%;
+      }
+    }
+
+    /* 侧边栏音色选择器 */
+    .voice-selector-sidebar {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid #374151;
+    }
+
+    .voice-title-sidebar {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f9fafb;
+      margin-bottom: 12px;
+      text-align: center;
+      border-bottom: 1px solid #4b5563;
+      padding-bottom: 6px;
+    }
+
+    .voice-select {
+      width: 100%;
+      padding: 8px;
+      background: #374151;
+      color: #f9fafb;
+      border: 1px solid #4b5563;
+      border-radius: 6px;
+      font-size: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .voice-select:hover {
+      border-color: #3b82f6;
+    }
+
+    .voice-select:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+
+    .voice-select option {
+      background: #374151;
+      color: #f9fafb;
+      padding: 4px;
+    }
+
+    .voice-status {
+      font-size: 10px;
+      color: #9ca3af;
+      text-align: center;
+    }
+
+    /* 侧边栏语速调节器 */
+    .speed-control-sidebar {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid #374151;
+    }
+
+    .speed-title-sidebar {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f9fafb;
+      margin-bottom: 12px;
+      text-align: center;
+      border-bottom: 1px solid #4b5563;
+      padding-bottom: 6px;
+    }
+
+    .speed-slider-container {
+      padding: 0 8px;
+      margin-bottom: 8px;
+    }
+
+    .speed-slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #374151;
+      outline: none;
+      opacity: 0.8;
+      transition: opacity 0.2s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .speed-slider:hover {
+      opacity: 1;
+    }
+
+    .speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      transition: background 0.2s;
+    }
+
+    .speed-slider::-webkit-slider-thumb:hover {
+      background: #2563eb;
+    }
+
+    .speed-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .speed-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #6b7280;
+      margin-top: 4px;
+      padding: 0 2px;
+    }
+
+    .speed-status {
+      font-size: 10px;
+      color: #9ca3af;
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    /* ASR选择器样式 */
+    .asr-selector-sidebar {
+      background: white;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .asr-title-sidebar {
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: #333;
+      text-align: center;
+    }
+
+    .asr-select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 12px;
+      background: white;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.3s ease;
+    }
+
+    .asr-select:hover {
+      border-color: #007bff;
+    }
+
+    .asr-select:focus {
+      border-color: #007bff;
+      box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+    }
+
+    .asr-status {
+      font-size: 12px;
+      color: #666;
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    /* 侧边栏对话阶段显示 */
+    .conversation-stage-sidebar {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid #374151;
+    }
+
+    .stage-title-sidebar {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f9fafb;
+      margin-bottom: 12px;
+      text-align: center;
+      border-bottom: 1px solid #4b5563;
+      padding-bottom: 6px;
+    }
+
+    .stage-info {
+      padding: 0 8px;
+    }
+
+    .stage-current {
+      font-size: 12px;
+      font-weight: 600;
+      color: #10b981;
+      text-align: center;
+      margin-bottom: 6px;
+      padding: 4px 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border-radius: 4px;
+    }
+
+    .stage-turn-count {
+      font-size: 10px;
+      color: #6b7280;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .stage-description {
+      font-size: 9px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.3;
+      padding: 6px;
+      background: #1f2937;
+      border-radius: 4px;
+      border: 1px solid #374151;
+    }
+
+    .key-info-status {
+      margin-top: 10px;
+      padding: 8px;
+      background: #111827;
+      border-radius: 4px;
+      border: 1px solid #374151;
+    }
+
+    .info-progress {
+      margin-bottom: 6px;
+    }
+
+    .info-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      margin-bottom: 3px;
+    }
+
+    .info-label {
+      color: #9ca3af;
+    }
+
+    .info-check {
+      font-size: 10px;
+    }
+
+    .info-completion {
+      font-size: 8px;
+      color: #6b7280;
+      text-align: center;
+      padding-top: 4px;
+      border-top: 1px solid #374151;
+    }
+
+    .stage-control {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #4b5563;
+    }
+
+    .stage-control-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f9fafb;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .stage-select {
+      width: 100%;
+      padding: 6px;
+      font-size: 10px;
+      border-radius: 4px;
+      border: 1px solid #4b5563;
+      background: #374151;
+      color: #f9fafb;
+      margin-bottom: 6px;
+    }
+
+    .stage-select:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+
+    .stage-control-status {
+      font-size: 9px;
+      color: #6b7280;
+      text-align: center;
+    }
+
+    /* 侧边栏性能监测面板 */
+    .performance-monitor-sidebar {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid #374151;
+    }
+
+    .monitor-title-sidebar {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f9fafb;
+      margin-bottom: 12px;
+      text-align: center;
+      border-bottom: 1px solid #4b5563;
+      padding-bottom: 6px;
+    }
+
+    .metric-item-sidebar {
+      margin-bottom: 10px;
+      padding: 8px;
+      background: rgba(55, 65, 81, 0.5);
+      border-radius: 6px;
+      border-left: 3px solid #3b82f6;
+    }
+
+    .metric-label-sidebar {
+      font-size: 10px;
+      color: #9ca3af;
+      margin-bottom: 3px;
+      font-weight: 500;
+    }
+
+    .metric-value-sidebar {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f9fafb;
+      margin-bottom: 2px;
+    }
+
+    .metric-status-sidebar {
+      font-size: 9px;
+      margin-top: 1px;
+    }
+
+    .status-waiting {
+      color: #f59e0b;
+    }
+
+    .status-measuring {
+      color: #3b82f6;
+    }
+
+    .status-completed {
+      color: #10b981;
+    }
+
+    .status-error {
+      color: #ef4444;
+    }
+
+    .reset-button-sidebar {
+      width: 100%;
+      padding: 6px;
+      background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: opacity 0.3s ease;
+    }
+
+    .reset-button-sidebar:hover {
+      opacity: 0.9;
+    }
+
+    .reset-button-sidebar:active {
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body>
+<!-- 用户登录界面 -->
+<div id="loginOverlay" class="login-overlay">
+  <div class="login-modal">
+    <div class="login-header">
+      <h2>👋 欢迎使用悠悠AI</h2>
+      <p>请输入您的用户名开始聊天</p>
+    </div>
+    <div class="login-form">
+      <div class="form-group">
+        <label for="usernameInput">用户名</label>
+        <input type="text" id="usernameInput" placeholder="输入您的用户名..." autocomplete="off">
+        <div id="userSuggestions" class="user-suggestions"></div>
+      </div>
+      <div class="login-buttons">
+        <button id="loginBtn" class="login-btn login-btn-primary">
+          <span id="loginBtnText">开始聊天</span>
+          <div id="loginSpinner" class="loading-spinner" style="display: none;"></div>
+        </button>
+        <button id="manageBtn" class="login-btn login-btn-secondary">
+          📊 管理用户
+        </button>
+        <button id="logoutBtn" class="login-btn login-btn-secondary" style="background: #ef4444; color: white;">
+          🚪 注销登录
+        </button>
+      </div>
+      <div id="loginStatus" class="login-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 用户切换弹窗 -->
+<div id="switchUserOverlay" class="login-overlay" style="display: none;">
+  <div class="login-modal">
+    <div class="login-header">
+      <h2>👥 切换用户</h2>
+      <p>选择要切换到的用户账户</p>
+    </div>
+    <div class="switch-user-content">
+      <div class="quick-switch-section">
+        <h4>最近使用的用户</h4>
+        <div id="recentUsersList" class="recent-users-list">
+          <div class="loading-text">正在加载用户列表...</div>
+        </div>
+      </div>
+      <div class="new-user-section">
+        <h4>登录其他用户</h4>
+        <div class="form-group">
+          <label for="switchUsernameInput">用户名</label>
+          <input type="text" id="switchUsernameInput" placeholder="输入用户名...">
+        </div>
+      </div>
+      <div class="login-buttons">
+        <button id="switchLoginBtn" class="login-btn login-btn-primary">
+          🔄 切换
+        </button>
+        <button id="cancelSwitchBtn" class="login-btn login-btn-secondary">
+          取消
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app-container">
+  <!-- 侧边栏 -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>悠悠</h1>
+
+      <!-- 用户信息显示 -->
+      <div id="currentUserInfo" class="user-info" style="display: none;">
+        <h3 id="currentUserName">用户名</h3>
+        <p id="currentUserDetails">用户信息</p>
+        <div class="user-actions">
+          <button id="syncUserBtn" class="sync-btn" title="手动同步用户数据">
+            🔄 同步
+          </button>
+          <button id="switchUserBtn" class="switch-user-btn" title="切换到其他用户">
+            👥 切换用户
+          </button>
+          <div id="userSyncInfo" class="sync-info">
+            <span id="lastSyncTime" class="sync-time">未同步</span>
+            <span id="onlineStatus" class="online-indicator online">●</span>
+          </div>
+        </div>
+        <div id="syncStatus" class="sync-status" style="display: none;"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-content">
+      <div class="system-status">
+        <div class="status-item">
+          <div class="status-dot" id="connectionDot"></div>
+          <span id="connectionText">连接状态</span>
+        </div>
+        <div class="status-item">
+          <div class="status-dot" id="warmupDot"></div>
+          <span id="warmupText">LLM状态</span>
+        </div>
+
+        <button class="control-btn" id="warmupBtn">预热LLM</button>
+        <button class="control-btn" id="thinkingBtn">开启深度思考</button>
+        <button class="control-btn" id="searchBtn">开启联网搜索</button>
+
+        <!-- 主动对话控制 -->
+        <div class="proactive-chat-controls">
+          <div class="proactive-info">
+            <p>🤖 智能主动对话</p>
+            <small>AI会在初始化和沉默时自动开启对话</small>
+          </div>
+          <div class="silence-control">
+            <label for="silenceSlider">沉默触发时间: <span id="silenceValue">30</span>秒</label>
+            <input type="range" id="silenceSlider" min="5" max="120" value="30" step="5" class="silence-slider">
+            <button class="control-btn small" id="applySilenceBtn">应用设置</button>
+          </div>
+          <div class="proactive-status" id="proactiveStatus">智能对话: 已启用</div>
+          <div class="proactive-debug" id="proactiveDebug" style="display: none;">
+            <div style="font-size: 10px; color: #9ca3af; margin-top: 6px;">
+              最近话题: <span id="recentTopicsDisplay">无</span>
+            </div>
+            <div style="font-size: 10px; color: #f59e0b; margin-top: 3px;" id="pendingStatus"></div>
+          </div>
+        </div>
+
+        <!-- 音色选择器 -->
+        <div class="voice-selector-sidebar">
+          <div class="voice-title-sidebar">🎵 音色选择</div>
+
+          <select id="voiceSelector" class="voice-select" onchange="changeVoice()">
+            <option value="zh_female_meilinvyou_emo_v2_mars_bigtts">魅力女友 (默认)</option>
+            <option value="zh_female_roumeinvyou_emo_v2_mars_bigtts">柔美女友</option>
+          </select>
+
+          <div class="voice-status" id="voiceStatus">当前: 魅力女友</div>
+        </div>
+
+        <!-- 语速调节器 -->
+        <div class="speed-control-sidebar">
+          <div class="speed-title-sidebar">🎚️ 语速调节</div>
+
+          <div class="speed-slider-container">
+            <input type="range" id="speedSlider" class="speed-slider"
+                   min="0.5" max="2.0" step="0.1" value="1.2"
+                   onchange="changeSpeed()" oninput="updateSpeedDisplay()">
+            <div class="speed-labels">
+              <span>慢</span>
+              <span>正常</span>
+              <span>快</span>
+            </div>
+          </div>
+
+          <div class="speed-status" id="speedStatus">当前: 1.2x</div>
+        </div>
+
+        <!-- ASR选择器 -->
+        <div class="asr-selector-sidebar">
+          <div class="asr-title-sidebar">🎤 语音识别</div>
+
+          <select id="asrSelector" class="asr-select" onchange="changeASR()">
+            <option value="xfyun">讯飞ASR (默认)</option>
+            <option value="doubao">豆包ASR</option>
+          </select>
+
+          <div class="asr-status" id="asrStatus">当前: 讯飞ASR</div>
+        </div>
+
+        <!-- 对话阶段显示 -->
+        <div class="conversation-stage-sidebar">
+          <div class="stage-title-sidebar">💬 对话阶段</div>
+
+          <div class="stage-info">
+            <div class="stage-current" id="currentStage">初识阶段</div>
+            <div class="stage-turn-count" id="turnCount">第 1 轮对话</div>
+            <div class="stage-description" id="stageDescription">悠悠比较害羞试探，希望了解用户基本信息</div>
+
+            <!-- 关键信息状态显示 -->
+            <div class="key-info-status" id="keyInfoStatus">
+              <div class="info-progress">
+                <div class="info-item">
+                  <span class="info-label">姓名</span>
+                  <span class="info-check" id="nameCheck">❌</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">身份</span>
+                  <span class="info-check" id="identityCheck">❌</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">爱好</span>
+                  <span class="info-check" id="hobbiesCheck">❌</span>
+                </div>
+              </div>
+              <div class="info-completion" id="infoCompletion">信息完成度: 0%</div>
+            </div>
+          </div>
+
+          <!-- 阶段手动调节 -->
+          <div class="stage-control">
+            <div class="stage-control-title">🎛️ 手动调节</div>
+            <select id="stageSelector" class="stage-select" onchange="changeStage()">
+              <option value="initial_meeting">初识阶段</option>
+              <option value="getting_to_know">了解阶段</option>
+              <option value="new_friends">新朋友阶段</option>
+              <option value="close_friends">普通朋友阶段</option>
+              <option value="ambiguous">暧昧阶段</option>
+              <option value="love">恋爱阶段</option>
+            </select>
+            <div class="stage-control-status" id="stageControlStatus">自动模式</div>
+          </div>
+        </div>
+
+        <!-- 性能监测面板 -->
+        <div class="performance-monitor-sidebar">
+          <div class="monitor-title-sidebar">⚡ 性能监测</div>
+
+          <div class="metric-item-sidebar">
+            <div class="metric-label-sidebar">LLM首字响应</div>
+            <div class="metric-value-sidebar" id="llmFirstTokenTime">--</div>
+            <div class="metric-status-sidebar status-waiting" id="llmStatus">等待中</div>
+          </div>
+
+          <div class="metric-item-sidebar">
+            <div class="metric-label-sidebar">TTS首包回复</div>
+            <div class="metric-value-sidebar" id="ttsFirstPacketTime">--</div>
+            <div class="metric-status-sidebar status-waiting" id="ttsStatus">等待中</div>
+          </div>
+
+          <div class="metric-item-sidebar">
+            <div class="metric-label-sidebar">端到端延迟</div>
+            <div class="metric-value-sidebar" id="endToEndTime">--</div>
+            <div class="metric-status-sidebar status-waiting" id="e2eStatus">等待中</div>
+          </div>
+
+          <button class="reset-button-sidebar" onclick="resetPerformanceMetrics()">
+            🔄 重置统计
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主内容区域 -->
+  <div class="main-content">
+    <div class="chat-header">
+      <div class="chat-title">悠悠</div>
+      <div class="model-info">
+        <span>doubao-seed-1-6-flash-250715</span>
+        <div class="thinking-indicator" id="thinkingIndicator">思考模式: 关闭</div>
+      </div>
+      <button onclick="testBrowserAudio()"
+              style="background: #28a745; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-left: 10px; font-size: 12px;">
+        🔊 测试音频
+      </button>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <div class="message">
+        <div class="message-wrapper">
+          <div class="avatar bot">AI</div>
+          <div class="message-content">
+            你好！我是悠悠，刚上大一，学动漫设计的。平时喜欢画画，也关注一些有趣的事情。有什么想聊的吗？
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="typing-indicator" id="typingIndicator">
+      <div class="message-wrapper">
+        <div class="avatar bot">AI</div>
+        <div class="typing-dots">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-container">
+        <div class="input-wrapper">
+          <button class="file-upload-btn" onclick="document.getElementById('fileInput').click()">
+            附件
+          </button>
+          <input type="file" id="fileInput" class="file-input" accept="image/*,.pdf,.txt,.doc,.docx">
+          <textarea id="messageInput" class="message-input" placeholder="发送消息给悠悠..." rows="1"></textarea>
+          <button class="asr-btn" id="asrBtn" onclick="toggleASR()" title="请使用长按空格键进行语音输入">🎤</button>
+          <button class="send-btn" id="sendBtn">发送</button>
+        </div>
+        <div id="asrStatus" class="asr-status" style="display: none;">
+          <div class="asr-indicator">
+            <div class="asr-wave"></div>
+            <span id="asrText">正在识别语音...</span>
+          </div>
+        </div>
+        <div id="filePreview" class="file-preview" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧活动面板 -->
+  <div class="activity-panel" id="activityPanel">
+    <div class="activity-header">
+      <h3>📊 用户档案 & 记忆活动</h3>
+    </div>
+
+    <div class="activity-content">
+      <!-- 用户档案信息 -->
+      <div class="activity-section">
+        <h4>
+          <div class="activity-section-icon" style="background: #dbeafe; color: #1e40af;">👤</div>
+          用户档案
+        </h4>
+
+        <div class="profile-progress">
+          <div class="progress-bar">
+            <div class="progress-fill" id="profileProgressFill" style="width: 0%"></div>
+          </div>
+          <div class="progress-text">
+            <span>完成度</span>
+            <span id="profileProgressText">0%</span>
+          </div>
+        </div>
+
+        <div id="profileInfo">
+          <div class="info-item">
+            <span class="info-label">姓名</span>
+            <span class="status-badge status-pending" id="nameStatus">待收集</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">身份/职业</span>
+            <span class="status-badge status-pending" id="identityStatus">待收集</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">兴趣爱好</span>
+            <span class="status-badge status-pending" id="hobbiesStatus">待收集</span>
+          </div>
+        </div>
+
+        <div id="profileDetails" style="margin-top: 12px; display: none;">
+          <div class="info-item" id="profileNameItem" style="display: none;">
+            <span class="info-label">姓名</span>
+            <span class="info-value" id="profileName">-</span>
+          </div>
+          <div class="info-item" id="profileAgeItem" style="display: none;">
+            <span class="info-label">年龄</span>
+            <span class="info-value" id="profileAge">-</span>
+          </div>
+          <div class="info-item" id="profileLocationItem" style="display: none;">
+            <span class="info-label">位置</span>
+            <span class="info-value" id="profileLocation">-</span>
+          </div>
+          <div class="info-item" id="profileCareerItem" style="display: none;">
+            <span class="info-label">职业</span>
+            <span class="info-value" id="profileCareer">-</span>
+          </div>
+          <div class="info-item" id="profileInterestsItem" style="display: none;">
+            <span class="info-label">兴趣</span>
+            <span class="info-value" id="profileInterests">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 对话阶段信息 -->
+      <div class="activity-section">
+        <h4>
+          <div class="activity-section-icon" style="background: #dcfce7; color: #166534;">💬</div>
+          对话阶段
+        </h4>
+
+        <div class="info-item">
+          <span class="info-label">当前阶段</span>
+          <span class="info-value" id="rightCurrentStage">初识阶段</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">对话轮数</span>
+          <span class="info-value" id="rightTurnCount">0</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">信息完成度</span>
+          <span class="info-value" id="rightInfoCompletion">0%</span>
+        </div>
+      </div>
+
+      <!-- 记忆活动 -->
+      <div class="activity-section">
+        <h4>
+          <div class="activity-section-icon" style="background: #fef3c7; color: #92400e;">🧠</div>
+          记忆活动
+        </h4>
+
+        <div id="memoryActivity">
+          <div class="no-data">暂无记忆活动</div>
+        </div>
+      </div>
+
+      <!-- 档案转换活动 -->
+      <div class="activity-section">
+        <h4>
+          <div class="activity-section-icon" style="background: #e0e7ff; color: #3730a3;">⚡</div>
+          档案转换
+        </h4>
+
+        <div id="conversionActivity">
+          <div class="no-data">暂无转换活动</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="api-lib.js"></script>
+<script src="ws-lib.js"></script>
+<script>
+  // 全局变量
+  let wsClient = null;
+  let currentFile = null;
+  let isDeepThinking = false;
+  let isSearchEnabled = false;
+  let currentBotMessage = null; // 当前正在生成的机器人消息
+  let currentUserId = null;
+  let currentUserName = null;
+  // 增强的用户会话管理类
+  class UserSessionManager {
+    constructor() {
+      this.SESSION_KEY = 'user_session_v2';
+      this.SYNC_INTERVAL = 60 * 60 * 1000; // 1小时同步间隔
+      this.session = null;
+    }
+    // 保存完整会话信息
+    saveSession(userData) {
+      const session = {
+        userId: userData.userId || userData.user_id,
+        userName: userData.userName || userData.name,
+        profile: userData.profile || {
+          name: userData.userName || userData.name,
+          age: userData.age || null,
+          gender: userData.gender || null,
+          style: userData.style || '友好',
+          interests: userData.interests || []
+        },
+        lastSync: new Date().toISOString(),
+        isOffline: false,
+        sessionToken: userData.sessionToken || null
+      };
+      localStorage.setItem(this.SESSION_KEY, JSON.stringify(session));
+      this.session = session;
+      console.log('✅ 完整用户会话已保存:', session);
+      return session;
+    }
+    // 加载会话信息
+    loadSession() {
+      try {
+        const data = localStorage.getItem(this.SESSION_KEY);
+        if (data) {
+          this.session = JSON.parse(data);
+          console.log('✅ 从本地存储恢复用户会话:', this.session);
+          return this.session;
+        }
+        // 兼容旧版localStorage
+        return this.migrateOldSession();
+      } catch (error) {
+        console.error('❌ 加载会话失败:', error);
+        return null;
+      }
+    }
+    // 迁移旧版localStorage数据
+    migrateOldSession() {
+      const oldUserId = localStorage.getItem('currentUserId');
+      const oldUserName = localStorage.getItem('currentUserName');
+      if (oldUserId && oldUserName) {
+        console.log('🔄 迁移旧版用户数据...');
+        const session = this.saveSession({
+          userId: oldUserId,
+          userName: oldUserName
+        });
+        // 清理旧数据
+        localStorage.removeItem('currentUserId');
+        localStorage.removeItem('currentUserName');
+        return session;
+      }
+      return null;
+    }
+    // 检查会话是否过期
+    isSessionExpired() {
+      if (!this.session || !this.session.lastSync) return true;
+      const lastSync = new Date(this.session.lastSync);
+      const now = new Date();
+      const expired = (now - lastSync) > this.SYNC_INTERVAL;
+      console.log(`🕒 会话检查: 上次同步 ${lastSync.toLocaleString()}, ${expired ? '已过期' : '有效'}`);
+      return expired;
+    }
+    // 刷新会话（从服务器获取最新数据）
+    async refreshSession(showLoading = false) {
+      if (!this.session) {
+        throw new Error('没有活跃会话');
+      }
+      try {
+        if (showLoading) {
+          this.showSyncStatus('正在同步用户数据...', 'loading');
+        }
+        console.log('🔄 开始刷新用户会话...');
+        const data = await API.getUserSession(this.session.userId);
+        if (data.success && data.profile) {
+          // 更新会话数据
+          const updatedSession = this.saveSession({
+            userId: this.session.userId,
+            userName: data.profile.name,
+            profile: data.profile,
+            sessionToken: this.session.sessionToken
+          });
+          // 标记为在线状态
+          updatedSession.isOffline = false;
+          this.saveSession(updatedSession);
+          if (showLoading) {
+            this.showSyncStatus('同步成功！', 'success');
+          }
+          console.log('✅ 会话刷新成功:', updatedSession);
+          return updatedSession;
+        } else {
+          throw new Error(data.error || '用户验证失败');
+        }
+      } catch (error) {
+        console.error('❌ 会话刷新失败:', error);
+        // 标记为离线状态
+        if (this.session) {
+          this.session.isOffline = true;
+          this.saveSession(this.session);
+        }
+        if (showLoading) {
+          this.showSyncStatus('同步失败，使用离线模式', 'error');
+        }
+        throw error;
+      }
+    }
+    // 清除会话
+    clearSession() {
+      localStorage.removeItem(this.SESSION_KEY);
+      this.session = null;
+      console.log('✅ 用户会话已清除');
+    }
+    // 获取当前会话
+    getCurrentSession() {
+      return this.session || this.loadSession();
+    }
+    // 显示同步状态
+    showSyncStatus(message, type = 'info') {
+      const statusEl = document.getElementById('syncStatus');
+      if (statusEl) {
+        statusEl.textContent = message;
+        statusEl.className = `sync-status ${type}`;
+        statusEl.style.display = 'block';
+        // 3秒后自动隐藏
+        setTimeout(() => {
+          statusEl.style.display = 'none';
+        }, 3000);
+      }
+      console.log(`📊 同步状态: ${message}`);
+    }
+  }
+  // 创建全局会话管理器实例
+  const sessionManager = new UserSessionManager();
+  // 兼容性函数（保持现有代码工作）
+  function saveUserToStorage(userId, userName) {
+    return sessionManager.saveSession({userId, userName});
+  }
+  function loadUserFromStorage() {
+    const session = sessionManager.loadSession();
+    if (session) {
+      currentUserId = session.userId;
+      currentUserName = session.userName;
+      return true;
+    }
+    return false;
+  }
+  function clearUserFromStorage() {
+    sessionManager.clearSession();
+    currentUserId = null;
+    currentUserName = null;
+  }
+  // ASR相关变量
+  let isRecording = false;
+  let mediaRecorder = null;
+  let audioStream = null;
+  let recordingStartTime = null;
+  // 智能停顿检测变量
+  let lastASRResultTime = null;
+  let currentASRText = '';
+  let bestASRText = ''; // 保存最好的识别结果
+  let autoSendTimer = null;
+  let silenceThreshold = 1000; // 1秒停顿后自动发送
+  let volumeThreshold = 0.01; // 音量阈值，低于此值认为是静音
+  // 持续监听模式变量
+  let isContinuousMode = false;
+  let continuousSilenceTimer = null;
+  let continuousSilenceThreshold = 1000; // 1秒沉默后发送
+  let lastVoiceActivity = null;
+  // 长按空格键ASR变量
+  let isSpaceKeyPressed = false;
+  let spaceKeyTimer = null;
+  let spaceKeyStartTime = null;
+  let isSpaceKeyASRActive = false;
+  const SPACE_KEY_HOLD_THRESHOLD = 400; // 0.4秒
+  // 主动对话相关变量（现在由后端控制）
+  let silenceTimeout = 30; // 沉默触发时间（秒）
+  let proactiveChatCount = 0;
+  let proactiveChatHistory = []; // 记录主动对话历史
+  // 性能监测变量
+  let performanceMetrics = {
+    messageStartTime: null,
+    llmFirstTokenTime: null,
+    ttsFirstPacketTime: null,
+    endToEndTime: null,
+    isLLMFirstToken: false,
+    isTTSFirstPacket: false
+  };
+  // 音色管理变量
+  let currentVoice = 'zh_female_meilinvyou_emo_v2_mars_bigtts';
+  let voiceNames = {
+    'zh_female_meilinvyou_emo_v2_mars_bigtts': '魅力女友',
+    'zh_female_roumeinvyou_emo_v2_mars_bigtts': '柔美女友'
+  };
+  // 语速管理变量
+  let currentSpeed = 1.2;
+  // ASR管理变量
+  let currentASR = 'xfyun';
+  let asrNames = {
+    'xfyun': '讯飞ASR',
+    'doubao': '豆包ASR'
+  };
+  // 阶段管理变量
+  let isManualStageControl = false;
+  let manualStage = null;
+  let recentTopics = new Set(); // 记录最近使用的话题关键词
+  let lastProactiveChatTime = 0; // 最后一次主动对话的时间
+  let userResponseToProactive = true; // 用户是否回应了上次主动对话
+  let pendingProactiveMessage = null; // 待追问的主动对话
+  let lastProactiveTriggerTime = 0; // 上次触发主动对话的时间（防止重复触发）
+  // DOM 元素
+  const chatMessages = document.getElementById('chatMessages');
+  const messageInput = document.getElementById('messageInput');
+  const sendBtn = document.getElementById('sendBtn');
+  // 登录相关元素
+  const loginOverlay = document.getElementById('loginOverlay');
+  const usernameInput = document.getElementById('usernameInput');
+  const userSuggestions = document.getElementById('userSuggestions');
+  const loginBtn = document.getElementById('loginBtn');
+  const loginBtnText = document.getElementById('loginBtnText');
+  const loginSpinner = document.getElementById('loginSpinner');
+  const manageBtn = document.getElementById('manageBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const syncUserBtn = document.getElementById('syncUserBtn');
+  const switchUserBtn = document.getElementById('switchUserBtn');
+  const switchUserOverlay = document.getElementById('switchUserOverlay');
+  const switchUsernameInput = document.getElementById('switchUsernameInput');
+  const switchLoginBtn = document.getElementById('switchLoginBtn');
+  const cancelSwitchBtn = document.getElementById('cancelSwitchBtn');
+  const recentUsersList = document.getElementById('recentUsersList');
+  const loginStatus = document.getElementById('loginStatus');
+  const currentUserInfo = document.getElementById('currentUserInfo');
+  const fileInput = document.getElementById('fileInput');
+  const filePreview = document.getElementById('filePreview');
+  const typingIndicator = document.getElementById('typingIndicator');
+  const warmupBtn = document.getElementById('warmupBtn');
+  const thinkingBtn = document.getElementById('thinkingBtn');
+  const searchBtn = document.getElementById('searchBtn');
+  const thinkingIndicator = document.getElementById('thinkingIndicator');
+  const connectionDot = document.getElementById('connectionDot');
+  const connectionText = document.getElementById('connectionText');
+  const warmupDot = document.getElementById('warmupDot');
+  const warmupText = document.getElementById('warmupText');
+  // 主动对话相关元素
+  const silenceSlider = document.getElementById('silenceSlider');
+  const silenceValue = document.getElementById('silenceValue');
+  const applySilenceBtn = document.getElementById('applySilenceBtn');
+  const proactiveStatus = document.getElementById('proactiveStatus');
+  const proactiveDebug = document.getElementById('proactiveDebug');
+  const recentTopicsDisplay = document.getElementById('recentTopicsDisplay');
+  const pendingStatus = document.getElementById('pendingStatus');
+  // ========== 用户登录相关功能 ==========
+  // 显示登录状态消息
+  function showLoginStatus(message, type = 'error') {
+    loginStatus.textContent = message;
+    loginStatus.className = `login-status ${type}`;
+    loginStatus.style.display = 'block';
+    if (type === 'success') {
+      setTimeout(() => {
+        loginStatus.style.display = 'none';
+      }, 3000);
+    }
+  }
+  // 设置登录按钮状态
+  function setLoginLoading(loading) {
+    loginBtn.disabled = loading;
+    loginBtnText.style.display = loading ? 'none' : 'inline';
+    loginSpinner.style.display = loading ? 'inline-block' : 'none';
+  }
+  // 搜索用户建议
+  async function searchUsers(query) {
+    if (!query.trim()) {
+      userSuggestions.style.display = 'none';
+      return;
+    }
+    try {
+      const data = await Api.getActiveUsers();
+      if (data.success && data.active_users) {
+        const filteredUsers = data.active_users.filter(user =>
+          user.name?.toLowerCase().includes(query.toLowerCase()) ||
+          user.user_id?.toLowerCase().includes(query.toLowerCase())
+        );
+        displayUserSuggestions(filteredUsers);
+      } else {
+        userSuggestions.style.display = 'none';
+      }
+    } catch (error) {
+      console.error('搜索用户失败:', error);
+      userSuggestions.style.display = 'none';
+    }
+  }
+  // 显示用户建议列表
+  function displayUserSuggestions(users) {
+    if (users.length === 0) {
+      userSuggestions.style.display = 'none';
+      return;
+    }
+    userSuggestions.innerHTML = users.map(user => `
+                <div class="user-suggestion" onclick="selectUser('${user.user_id}', '${user.name || ''}')">
+                    <div class="suggestion-info">
+                        <div class="suggestion-name">${user.name || '未设置'}</div>
+                        <div class="suggestion-id">${user.user_id}</div>
+                    </div>
+                    <div class="suggestion-badge">已存在</div>
+                </div>
+            `).join('');
+    userSuggestions.style.display = 'block';
+  }
+  // 选择用户
+  function selectUser(userId, userName) {
+    usernameInput.value = userName || userId;
+    userSuggestions.style.display = 'none';
+    currentUserId = userId;
+    currentUserName = userName;
+  }
+  // 用户登录/创建
+  async function handleUserLogin() {
+    const username = usernameInput.value.trim();
+    if (!username) {
+      showLoginStatus('请输入用户名', 'error');
+      return;
+    }
+    setLoginLoading(true);
+    loginStatus.style.display = 'none';
+    try {
+      // 首先尝试查找现有用户
+      const searchData = await API.getActiveUsers();
+      let existingUser = null;
+      if (searchData.success && searchData.active_users) {
+        existingUser = searchData.active_users.find(user =>
+          user.name === username || user.user_id === username
+        );
+      }
+      if (existingUser) {
+        // 使用现有用户，保存完整会话信息
+        currentUserId = existingUser.user_id;
+        currentUserName = existingUser.name;
+        sessionManager.saveSession({
+          userId: existingUser.user_id,
+          userName: existingUser.name,
+          profile: {
+            name: existingUser.name,
+            age: existingUser.age,
+            gender: existingUser.gender,
+            style: existingUser.style || '友好',
+            interests: existingUser.interests || []
+          }
+        });
+        showLoginStatus(`欢迎回来，${currentUserName}！`, 'success');
+      } else {
+        // 创建新用户
+        const userId = `user_${username.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '_')}_${Date.now()}`;
+        const createData = await API.createUserProfile(userId, {name: username, style: '友好'});
+        if (createData.success) {
+          currentUserId = userId;
+          currentUserName = username;
+          sessionManager.saveSession({
+            userId: userId,
+            userName: username,
+            profile: {
+              name: username,
+              style: '友好'
+            }
+          });
+          showLoginStatus(`新用户 ${username} 创建成功！`, 'success');
+        } else {
+          throw new Error(createData.error || '创建用户失败');
+        }
+      }
+      // 登录成功，隐藏登录界面
+      setTimeout(() => {
+        loginOverlay.style.display = 'none';
+        updateUserInfoDisplay();
+        connectWebSocket();
+        updateWelcomeMessage();
+        loadSilenceTimeout(); // 加载用户的沉默时间设置
+      }, 1500);
+    } catch (error) {
+      console.error('用户登录失败:', error);
+      showLoginStatus('登录失败: ' + error.message, 'error');
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+  // 更新欢迎消息
+  function updateWelcomeMessage() {
+    if (currentUserName) {
+      const welcomeMessage = `你好${currentUserName}！我是悠悠，一个18岁的动漫设计专业大一学妹～ 很高兴认识你！我对艺术创作和生活美学都很感兴趣，也喜欢和大家分享小众漫画和设计理念。有什么想聊的吗？`;
+      chatMessages.innerHTML = `
+                    <div class="message">
+                        <div class="message-wrapper">
+                            <div class="avatar bot">AI</div>
+                            <div class="message-content">${welcomeMessage}</div>
+                        </div>
+                    </div>
+                `;
+    }
+  }
+  // 打开用户管理页面
+  function openUserManagement() {
+    window.open('http://localhost:8081/profile_manager.html', '_blank');
+  }
+  // 注销用户
+  function logoutUser() {
+    // 清除本地存储的用户数据
+    clearUserFromStorage();
+    // 清空全局变量
+    currentUserId = null;
+    currentUserName = null;
+    // 断开WebSocket连接
+    if (wsClient) {
+      wsClient.close();
+      wsClient = null;
+    }
+    // 清空聊天记录
+    const chatMessages = document.getElementById('chatMessages');
+    if (chatMessages) {
+      chatMessages.innerHTML = '';
+    }
+    // 重置右侧面板
+    resetRightPanel();
+    // 显示登录界面
+    const loginOverlay = document.getElementById('loginOverlay');
+    if (loginOverlay) {
+      loginOverlay.style.display = 'flex';
+    }
+    // 清空用户名输入框
+    const usernameInput = document.getElementById('usernameInput');
+    if (usernameInput) {
+      usernameInput.value = '';
+    }
+    console.log('✅ 用户注销成功');
+  }
+  // 重置右侧面板
+  function resetRightPanel() {
+    // 重置用户档案信息
+    const profileDetails = document.getElementById('profileDetails');
+    if (profileDetails) {
+      profileDetails.style.display = 'none';
+    }
+    // 重置进度条
+    const progressBar = document.querySelector('.progress-bar');
+    if (progressBar) {
+      progressBar.style.width = '0%';
+    }
+    const completionText = document.getElementById('completionText');
+    if (completionText) {
+      completionText.textContent = '0%';
+    }
+    // 重置关键信息状态
+    const keyInfoItems = document.querySelectorAll('.key-info-item');
+    keyInfoItems.forEach(item => {
+      const status = item.querySelector('.status');
+      if (status) {
+        status.textContent = '未收集';
+        status.className = 'status';
+      }
+    });
+    // 重置对话阶段信息
+    const currentStage = document.getElementById('currentStage');
+    if (currentStage) {
+      currentStage.textContent = '初始化';
+    }
+    const turnCount = document.getElementById('turnCount');
+    if (turnCount) {
+      turnCount.textContent = '0';
+    }
+    const infoCompletion = document.getElementById('infoCompletion');
+    if (infoCompletion) {
+      infoCompletion.textContent = '0%';
+    }
+    // 清空记忆活动记录
+    const conversionActivity = document.getElementById('conversionActivity');
+    if (conversionActivity) {
+      conversionActivity.innerHTML = '<div class="no-data">暂无转换活动</div>';
+    }
+  }
+  // 更新侧边栏用户信息显示
+  function updateUserInfoDisplay() {
+    const userInfoDiv = document.getElementById('currentUserInfo');
+    const userNameEl = document.getElementById('currentUserName');
+    const userDetailsEl = document.getElementById('currentUserDetails');
+    if (currentUserName && currentUserId) {
+      userNameEl.textContent = currentUserName;
+      userDetailsEl.textContent = `ID: ${currentUserId}`;
+      userInfoDiv.style.display = 'block';
+      // 更新同步信息
+      updateSyncInfo();
+    } else {
+      userInfoDiv.style.display = 'none';
+    }
+  }
+  // 更新同步信息显示
+  function updateSyncInfo() {
+    const session = sessionManager.getCurrentSession();
+    const lastSyncTimeEl = document.getElementById('lastSyncTime');
+    const onlineStatusEl = document.getElementById('onlineStatus');
+    if (session) {
+      if (session.lastSync) {
+        const syncTime = new Date(session.lastSync);
+        const now = new Date();
+        const diffMinutes = Math.floor((now - syncTime) / (1000 * 60));
+        if (diffMinutes < 1) {
+          lastSyncTimeEl.textContent = '刚刚同步';
+        } else if (diffMinutes < 60) {
+          lastSyncTimeEl.textContent = `${diffMinutes}分钟前`;
+        } else {
+          const diffHours = Math.floor(diffMinutes / 60);
+          lastSyncTimeEl.textContent = `${diffHours}小时前`;
+        }
+      } else {
+        lastSyncTimeEl.textContent = '未同步';
+      }
+      // 更新在线状态
+      if (session.isOffline) {
+        onlineStatusEl.className = 'online-indicator offline';
+        onlineStatusEl.title = '离线模式';
+      } else {
+        onlineStatusEl.className = 'online-indicator online';
+        onlineStatusEl.title = '在线';
+      }
+    }
+  }
+  // 手动同步处理函数
+  async function handleManualSync() {
+    const syncBtn = document.getElementById('syncUserBtn');
+    try {
+      // 禁用按钮，显示加载状态
+      syncBtn.disabled = true;
+      syncBtn.innerHTML = '⏳ 同步中...';
+      // 执行同步
+      await sessionManager.refreshSession(true);
+      // 更新界面显示
+      updateSyncInfo();
+      updateUserInfoDisplay();
+      // 更新全局变量
+      const session = sessionManager.getCurrentSession();
+      if (session) {
+        currentUserId = session.userId;
+        currentUserName = session.userName;
+      }
+      console.log('✅ 手动同步完成');
+    } catch (error) {
+      console.error('❌ 手动同步失败:', error);
+      sessionManager.showSyncStatus('同步失败: ' + error.message, 'error');
+    } finally {
+      // 恢复按钮状态
+      syncBtn.disabled = false;
+      syncBtn.innerHTML = '🔄 同步';
+    }
+  }
+  // 智能同步检查（在后台自动执行）
+  async function performSmartSync() {
+    const session = sessionManager.getCurrentSession();
+    if (!session) return;
+    try {
+      // 检查是否需要同步
+      if (sessionManager.isSessionExpired()) {
+        console.log('🔄 会话过期，执行自动同步...');
+        await sessionManager.refreshSession(false);
+        updateSyncInfo();
+      }
+    } catch (error) {
+      console.warn('⚠️ 自动同步失败，继续使用本地缓存:', error);
+    }
+  }
+  // ========== 用户切换功能 ==========
+  // 显示用户切换弹窗
+  function showSwitchUserDialog() {
+    switchUserOverlay.style.display = 'flex';
+    switchUsernameInput.value = '';
+    loadRecentUsers();
+  }
+  // 隐藏用户切换弹窗
+  function hideSwitchUserDialog() {
+    switchUserOverlay.style.display = 'none';
+  }
+  // 加载最近使用的用户列表
+  async function loadRecentUsers() {
+    try {
+      recentUsersList.innerHTML = '<div class="loading-text">正在加载用户列表...</div>';
+      const data = await API.getActiveUsers();
+      if (data.success && data.active_users && data.active_users.length > 0) {
+        // 过滤掉当前用户，按最后活跃时间排序
+        const otherUsers = data.active_users
+          .filter(user => user.user_id !== currentUserId)
+          .sort((a, b) => new Date(b.last_active) - new Date(a.last_active))
+          .slice(0, 5); // 只显示前5个用户
+        if (otherUsers.length > 0) {
+          recentUsersList.innerHTML = '';
+          otherUsers.forEach(user => {
+            const userItem = createUserItem(user);
+            recentUsersList.appendChild(userItem);
+          });
+        } else {
+          recentUsersList.innerHTML = '<div class="no-users-text">暂无其他用户</div>';
+        }
+      } else {
+        recentUsersList.innerHTML = '<div class="no-users-text">暂无其他用户</div>';
+      }
+    } catch (error) {
+      console.error('加载用户列表失败:', error);
+      recentUsersList.innerHTML = '<div class="no-users-text">加载失败，请重试</div>';
+    }
+  }
+  // 创建用户列表项
+  function createUserItem(user) {
+    const userItem = document.createElement('div');
+    userItem.className = 'user-item';
+    userItem.onclick = () => switchToUser(user);
+    const lastActive = new Date(user.last_active);
+    const now = new Date();
+    const diffMinutes = Math.floor((now - lastActive) / (1000 * 60));
+    let timeText;
+    if (diffMinutes < 1) {
+      timeText = '刚刚活跃';
+    } else if (diffMinutes < 60) {
+      timeText = `${diffMinutes}分钟前`;
+    } else {
+      const diffHours = Math.floor(diffMinutes / 60);
+      if (diffHours < 24) {
+        timeText = `${diffHours}小时前`;
+      } else {
+        const diffDays = Math.floor(diffHours / 24);
+        timeText = `${diffDays}天前`;
+      }
+    }
+    userItem.innerHTML = `
+                <div class="user-item-info">
+                    <div class="user-item-name">${user.name || '匿名用户'}</div>
+                    <div class="user-item-id">ID: ${user.user_id}</div>
+                </div>
+                <div class="user-item-time">${timeText}</div>
+            `;
+    return userItem;
+  }
+  // 切换到指定用户
+  async function switchToUser(user) {
+    try {
+      // 清空当前聊天记录
+      const chatMessages = document.getElementById('chatMessages');
+      if (chatMessages) {
+        chatMessages.innerHTML = '';
+      }
+      // 重置右侧面板
+      resetRightPanel();
+      // 断开当前WebSocket连接
+      if (wsClient) {
+        wsClient.close();
+        wsClient = null;
+      }
+      // 更新用户信息
+      currentUserId = user.user_id;
+      currentUserName = user.name;
+      // 保存新用户会话
+      sessionManager.saveSession({
+        userId: user.user_id,
+        userName: user.name,
+        profile: {
+          name: user.name,
+          age: user.age,
+          gender: user.gender,
+          style: user.style || '友好',
+          interests: user.interests || []
+        }
+      });
+      // 更新界面显示
+      updateUserInfoDisplay();
+      updateWelcomeMessage();
+      // 重新连接WebSocket
+      connectWebSocket();
+      // 隐藏切换弹窗
+      hideSwitchUserDialog();
+      console.log(`✅ 已切换到用户: ${user.name} (${user.user_id})`);
+      // 显示成功提示
+      sessionManager.showSyncStatus(`已切换到 ${user.name}`, 'success');
+    } catch (error) {
+      console.error('用户切换失败:', error);
+      sessionManager.showSyncStatus('切换用户失败: ' + error.message, 'error');
+    }
+  }
+  // 处理手动输入用户名切换
+  async function handleUserSwitch() {
+    const username = switchUsernameInput.value.trim();
+    if (!username) {
+      sessionManager.showSyncStatus('请输入用户名', 'error');
+      return;
+    }
+    try {
+      switchLoginBtn.disabled = true;
+      switchLoginBtn.textContent = '切换中...';
+      // 查找用户
+      const searchData = await API.getActiveUsers();
+      let targetUser = null;
+      if (searchData.success && searchData.active_users) {
+        targetUser = searchData.active_users.find(user =>
+          user.name === username || user.user_id === username
+        );
+      }
+      if (targetUser) {
+        await switchToUser(targetUser);
+      } else {
+        sessionManager.showSyncStatus('用户不存在', 'error');
+      }
+    } catch (error) {
+      console.error('用户切换失败:', error);
+      sessionManager.showSyncStatus('切换失败: ' + error.message, 'error');
+    } finally {
+      switchLoginBtn.disabled = false;
+      switchLoginBtn.textContent = '🔄 切换';
+    }
+  }
+  // ========== WebSocket和聊天功能 ==========
+  // WebSocket 连接
+  function connectWebSocket() {
+    wsClient = new YuYuWS.Client({
+      url: 'ws://localhost:8000/ws',
+      getInitPayload: () => currentUserId ? ({type: 'init', user_id: currentUserId}) : null
+    });
+    wsClient.events.on('open', () => {
+      console.log('WebSocket连接已建立');
+      updateConnectionStatus(true);
+    });
+    wsClient.events.on('message', (data) => {
+      handleWebSocketMessage(data);
+    });
+    wsClient.events.on('close', () => {
+      console.log('WebSocket连接已关闭，正在尝试重连...');
+      updateConnectionStatus(false);
+      // 5秒后重连
+      setTimeout(connectWebSocket, 5000);
+    });
+    wsClient.events.on('error', (e) => {
+      console.error('WebSocket错误:', e);
+      updateConnectionStatus(false);
+    });
+    wsClient.connect();
+  }
+  // 处理WebSocket消息
+  function handleWebSocketMessage(data) {
+    switch (data.type) {
+      case 'init_success':
+        console.log('用户初始化成功:', data.user_id);
+        // 停止前端的主动对话定时器，因为现在由后端控制
+        stopProactiveChatTimer();
+        console.log('✅ 已停用前端主动对话定时器，现在由后端智能触发');
+        break;
+      case 'request_tts_settings':
+        console.log('🔄 收到TTS设置同步请求，发送当前设置');
+        // 发送当前的TTS设置到后端
+        syncCurrentTTSSettings();
+        break;
+      case 'asr_change_success':
+        console.log('✅ ASR切换成功:', data.asr_type);
+        showVoiceChangeNotification(data.message, 'success');
+        break;
+      case 'asr_change_error':
+        console.error('❌ ASR切换失败:', data.error);
+        showVoiceChangeNotification(`ASR切换失败: ${data.error}`, 'error');
+        break;
+      case 'search_start':
+        showSearchIndicator(data.query);
+        break;
+      case 'search_complete':
+        hideSearchIndicator();
+        break;
+      case 'search_error':
+        hideSearchIndicator();
+        console.error('搜索错误:', data.error);
+        break;
+      case 'generation_start':
+        // 开始生成时创建新的机器人消息框
+        createNewBotMessage();
+        showTypingIndicator();
+        break;
+      case 'generation_chunk':
+        if (data.content) {
+          // 记录LLM首字响应时间
+          recordLLMFirstToken();
+          appendToBotMessage(data.content);
+        }
+        break;
+      case 'generation_end':
+        hideTypingIndicator();
+        currentBotMessage = null; // 清空当前消息引用
+        break;
+      case 'tts_audio':
+        // 处理TTS音频数据（回退模式）
+        console.log('收到TTS音频消息（回退模式）:', {
+          type: data.type,
+          format: data.format,
+          audioDataLength: data.audio_data ? data.audio_data.length : 0,
+          text: data.text
+        });
+        if (data.audio_data) {
+          playTTSAudio(data.audio_data, data.format || 'mp3');
+        }
+        break;
+      case 'tts_audio_chunk':
+        // 记录TTS首包回复时间
+        recordTTSFirstPacket();
+        // 处理流式TTS音频片段
+        console.log('🎵 收到流式TTS音频片段:', {
+          type: data.type,
+          format: data.format,
+          order: data.order,
+          audioDataLength: data.audio_data ? data.audio_data.length : 0,
+          text: data.text ? data.text.substring(0, 30) + '...' : 'null',
+          isProactive: data.is_proactive || false  // 添加主动对话标识
+        });
+        if (data.audio_data && data.order) {
+          playTTSAudioChunkWithOrder(data.audio_data, data.format || 'mp3', data.order);
+        } else if (data.audio_data) {
+          // 兼容没有顺序号的情况
+          playTTSAudioChunk(data.audio_data, data.format || 'mp3');
+        } else {
+          console.error('❌ 收到的tts_audio_chunk消息没有audio_data字段');
+        }
+        break;
+      case 'tts_complete':
+        // TTS完成信号
+        console.log('🎵 流式TTS完成');
+        onTTSComplete();
+        break;
+      case 'proactive_chat_response':
+        // 处理主动对话响应，与普通响应相同
+        // 这里不需要特殊处理，因为主动对话会通过normal generation流程返回
+        break;
+      case 'voice_change_success':
+        // 音色切换成功
+        console.log('🎵 音色切换成功:', data.voice);
+        const voiceName = voiceNames[data.voice] || '未知音色';
+        document.getElementById('voiceStatus').textContent = `当前: ${voiceName}`;
+        // 显示成功提示（可选）
+        showVoiceChangeNotification(`音色已切换为: ${voiceName}`, 'success');
+        break;
+      case 'voice_change_error':
+        // 音色切换失败
+        console.error('❌ 音色切换失败:', data.error);
+        showVoiceChangeNotification(`音色切换失败: ${data.error}`, 'error');
+        break;
+      case 'speed_change_success':
+        // 语速调节成功
+        console.log('🎚️ 语速调节成功:', data.speed);
+        document.getElementById('speedStatus').textContent = `当前: ${parseFloat(data.speed).toFixed(1)}x`;
+        // 显示成功提示（已在changeSpeed函数中处理，这里可以不重复）
+        break;
+      case 'speed_change_error':
+        // 语速调节失败
+        console.error('❌ 语速调节失败:', data.error);
+        showVoiceChangeNotification(`语速调节失败: ${data.error}`, 'error');
+        break;
+      case 'conversation_stage':
+        // 对话阶段信息更新
+        console.log('💬 对话阶段更新:', data.stage_info);
+        console.log('🔍 详细阶段信息:', JSON.stringify(data.stage_info, null, 2));
+        updateConversationStage(data.stage_info);
+        break;
+      case 'profile_activity':
+        // 用户档案活动信息更新
+        console.log('👤 用户档案活动更新:', data.activity_info);
+        console.log('📊 调试信息 - 完成度:', data.activity_info.completion_rate);
+        console.log('📊 调试信息 - 关键信息状态:', data.activity_info.key_info_status);
+        console.log('🔍 详细活动信息:', JSON.stringify(data.activity_info, null, 2));
+        updateProfileActivity(data.activity_info);
+        break;
+      case 'profile_updated':
+        // 档案转换完成通知
+        console.log('⚡ 档案转换完成:', data.conversion_summary);
+        updateProfileConversion(data.activity_info, data.conversion_summary);
+        break;
+      case 'manual_stage_success':
+        // 手动阶段调节成功
+        console.log('🎛️ 手动阶段调节成功:', data.stage);
+        // 更新显示但保持手动模式状态
+        break;
+      case 'manual_stage_error':
+        // 手动阶段调节失败
+        console.error('❌ 手动阶段调节失败:', data.error);
+        showVoiceChangeNotification(`阶段调节失败: ${data.error}`, 'error');
+        break;
+      case 'asr_started':
+        // ASR识别开始
+        console.log('🎤 ASR识别已开始');
+        onASRStarted();
+        break;
+      case 'asr_result':
+        // ASR识别结果
+        console.log('🎤 ASR识别结果:', data.text, '(final:', data.is_final, ')');
+        onASRResult(data.text, data.is_final, data.confidence);
+        break;
+      case 'asr_stopped':
+        // ASR识别停止
+        console.log('🎤 ASR识别已停止');
+        onASRStopped();
+        break;
+      case 'asr_error':
+        // ASR识别错误
+        console.error('❌ ASR识别错误:', data.error);
+        onASRError(data.error);
+        break;
+      case 'error':
+        hideTypingIndicator();
+        if (currentBotMessage) {
+          const content = currentBotMessage.querySelector('.message-content');
+          content.textContent = '抱歉，生成回复时出现了错误...';
+        } else {
+          appendBotMessage('抱歉，生成回复时出现了错误...');
+        }
+        currentBotMessage = null;
+        break;
+    }
+  }
+  // TTS音频播放功能
+  let currentAudio = null;
+  let audioQueue = [];
+  let isPlayingQueue = false;
+  let orderedAudioBuffer = new Map(); // 用于存储带顺序号的音频片段
+  let expectedOrder = 1; // 期望的下一个播放顺序号
+  let currentAudioElements = []; // 存储所有正在播放的音频元素，用于打断
+  let isTTSGenerationComplete = false; // 标记TTS生成是否完成
+  // TTS打断功能
+  function stopAllTTSAudio() {
+    console.log('🛑 打断所有TTS播放');
+    // 停止当前播放的音频
+    if (currentAudio) {
+      console.log('⏹️ 停止当前主音频');
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      currentAudio = null;
+    }
+    // 停止所有音频元素
+    currentAudioElements.forEach((audio, index) => {
+      if (audio && !audio.paused) {
+        console.log(`⏹️ 停止音频元素 #${index}`);
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    });
+    currentAudioElements = [];
+    // 清空音频队列
+    if (audioQueue.length > 0) {
+      console.log(`🗑️ 清空音频队列，共 ${audioQueue.length} 个片段`);
+      audioQueue = [];
+    }
+    // 清空有序缓冲区
+    if (orderedAudioBuffer.size > 0) {
+      console.log(`🗑️ 清空音频缓冲区，共 ${orderedAudioBuffer.size} 个片段`);
+      orderedAudioBuffer.clear();
+    }
+    // 重置播放状态
+    isPlayingQueue = false;
+    expectedOrder = 1;
+    console.log('✅ TTS打断完成');
+  }
+  function playTTSAudio(audioBase64, format = 'mp3') {
+    try {
+      console.log('🔊 开始处理TTS音频数据:', {
+        format: format,
+        base64Length: audioBase64.length,
+        base64Sample: audioBase64.substring(0, 50) + '...'
+      });
+      // 停止当前播放的音频
+      if (currentAudio) {
+        console.log('⏹️ 停止当前播放的音频');
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      // 将Base64数据转换为Blob
+      console.log('🔄 开始Base64解码...');
+      const binaryString = atob(audioBase64);
+      console.log('✅ Base64解码完成，二进制长度:', binaryString.length);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      console.log('🗂️ 创建音频Blob...');
+      const blob = new Blob([bytes], {type: `audio/${format}`});
+      console.log('✅ Blob创建完成:', {
+        size: blob.size,
+        type: blob.type
+      });
+      const audioUrl = URL.createObjectURL(blob);
+      console.log('🔗 音频URL创建完成:', audioUrl);
+      // 创建音频元素并播放
+      currentAudio = new Audio(audioUrl);
+      currentAudio.volume = 0.8; // 设置音量
+      // 添加到跟踪列表
+      currentAudioElements.push(currentAudio);
+      currentAudio.onloadstart = () => {
+        console.log('音频开始加载...');
+      };
+      currentAudio.oncanplay = () => {
+        console.log('音频可以播放，开始播放...');
+      };
+      currentAudio.onplay = () => {
+        console.log('音频开始播放');
+      };
+      currentAudio.onended = () => {
+        console.log('音频播放完成');
+        URL.revokeObjectURL(audioUrl); // 清理URL对象
+        // 从跟踪列表中移除
+        const index = currentAudioElements.indexOf(currentAudio);
+        if (index > -1) {
+          currentAudioElements.splice(index, 1);
+        }
+        currentAudio = null;
+      };
+      currentAudio.onerror = (e) => {
+        console.error('音频播放错误:', e);
+        URL.revokeObjectURL(audioUrl);
+        // 从跟踪列表中移除
+        const index = currentAudioElements.indexOf(currentAudio);
+        if (index > -1) {
+          currentAudioElements.splice(index, 1);
+        }
+        currentAudio = null;
+      };
+      // 播放音频
+      currentAudio.play().catch(error => {
+        console.error('播放音频失败:', error);
+        // 如果自动播放失败，可能是由于浏览器的自动播放策略
+        if (error.name === 'NotAllowedError') {
+          console.log('浏览器阻止了自动播放，需要用户交互后才能播放');
+          // 可以显示一个播放按钮让用户手动播放
+          showAudioPlayButton(audioUrl);
+        }
+      });
+    } catch (error) {
+      console.error('处理TTS音频数据失败:', error);
+    }
+  }
+  function showAudioPlayButton(audioUrl) {
+    // 创建一个临时的播放按钮
+    const playButton = document.createElement('button');
+    playButton.textContent = '🔊 播放语音';
+    playButton.style.cssText = `
+                background: #007AFF;
+                color: white;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 20px;
+                font-size: 14px;
+                cursor: pointer;
+                margin: 8px 0;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            `;
+    playButton.onclick = () => {
+      const audio = new Audio(audioUrl);
+      audio.volume = 0.8;
+      audio.play();
+      audio.onended = () => {
+        URL.revokeObjectURL(audioUrl);
+      };
+      playButton.remove();
+    };
+    // 将按钮添加到最新的机器人消息中
+    const messages = chatContainer.querySelectorAll('.message.bot');
+    if (messages.length > 0) {
+      const lastMessage = messages[messages.length - 1];
+      const content = lastMessage.querySelector('.message-content');
+      if (content) {
+        content.appendChild(playButton);
+      }
+    }
+  }
+  // 带顺序号的流式TTS音频播放功能
+  function playTTSAudioChunkWithOrder(audioBase64, format = 'mp3', order = 0) {
+    try {
+      console.log('🎵 处理带顺序号的音频片段:', {
+        order: order,
+        expectedOrder: expectedOrder,
+        format: format,
+        base64Length: audioBase64.length,
+        bufferSize: orderedAudioBuffer.size
+      });
+      // 验证base64数据
+      if (!audioBase64 || audioBase64.length === 0) {
+        console.error('❌ 音频数据为空');
+        return;
+      }
+      // 存储音频片段到有序缓冲区
+      orderedAudioBuffer.set(order, {
+        data: audioBase64,
+        format: format
+      });
+      console.log(`🎵 音频片段 #${order} 已存储到缓冲区`);
+      // 尝试播放按顺序排列的音频片段
+      processOrderedAudioBuffer();
+    } catch (error) {
+      console.error('❌ 处理带顺序号的TTS音频片段失败:', error);
+    }
+  }
+  function processOrderedAudioBuffer() {
+    // 检查是否有连续的音频片段可以播放
+    while (orderedAudioBuffer.has(expectedOrder)) {
+      const audioChunk = orderedAudioBuffer.get(expectedOrder);
+      orderedAudioBuffer.delete(expectedOrder);
+      console.log(`🎵 按顺序播放音频片段 #${expectedOrder}`);
+      // 将音频片段添加到播放队列
+      audioQueue.push(audioChunk);
+      expectedOrder++;
+      // 如果没有在播放，开始播放队列
+      if (!isPlayingQueue) {
+        console.log('🎵 开始播放音频队列...');
+        playAudioQueue();
+      }
+    }
+  }
+  // 流式TTS音频播放功能（兼容旧版本）
+  function playTTSAudioChunk(audioBase64, format = 'mp3') {
+    try {
+      console.log('🎵 处理流式音频片段:', {
+        format: format,
+        base64Length: audioBase64.length,
+        isValidBase64: /^[A-Za-z0-9+/]*={0,2}$/.test(audioBase64),
+        currentQueueLength: audioQueue.length,
+        isCurrentlyPlaying: isPlayingQueue
+      });
+      // 验证base64数据
+      if (!audioBase64 || audioBase64.length === 0) {
+        console.error('❌ 音频数据为空');
+        return;
+      }
+      // 将音频片段添加到队列
+      audioQueue.push({
+        data: audioBase64,
+        format: format
+      });
+      console.log('🎵 音频片段已加入队列，当前队列长度:', audioQueue.length);
+      // 如果没有在播放，开始播放队列
+      if (!isPlayingQueue) {
+        console.log('🎵 开始播放音频队列...');
+        playAudioQueue();
+      } else {
+        console.log('🎵 音频队列正在播放中，片段已排队');
+      }
+    } catch (error) {
+      console.error('❌ 处理流式TTS音频片段失败:', error);
+    }
+  }
+  function playAudioQueue() {
+    if (isPlayingQueue || audioQueue.length === 0) {
+      return;
+    }
+    isPlayingQueue = true;
+    console.log('🎵 开始播放音频队列，队列长度:', audioQueue.length);
+    function playNextChunk() {
+      if (audioQueue.length === 0) {
+        isPlayingQueue = false;
+        console.log('🎵 音频队列播放完成');
+        return;
+      }
+      const audioChunk = audioQueue.shift();
+      try {
+        // 将Base64数据转换为Blob
+        const binaryString = atob(audioChunk.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], {type: `audio/${audioChunk.format}`});
+        const audioUrl = URL.createObjectURL(blob);
+        // 创建音频元素并播放
+        const audio = new Audio(audioUrl);
+        audio.volume = 0.8;
+        // 添加到跟踪列表
+        currentAudioElements.push(audio);
+        audio.onended = () => {
+          console.log('🎵 音频片段播放完成');
+          URL.revokeObjectURL(audioUrl);
+          // 从跟踪列表中移除
+          const index = currentAudioElements.indexOf(audio);
+          if (index > -1) {
+            currentAudioElements.splice(index, 1);
+          }
+          // 播放下一个片段
+          playNextChunk();
+          // 检查是否所有音频都播放完成
+          checkAllAudioPlaybackComplete();
+        };
+        audio.onerror = (e) => {
+          console.error('🎵 音频片段播放错误:', e);
+          URL.revokeObjectURL(audioUrl);
+          // 从跟踪列表中移除
+          const index = currentAudioElements.indexOf(audio);
+          if (index > -1) {
+            currentAudioElements.splice(index, 1);
+          }
+          // 继续播放下一个片段
+          playNextChunk();
+        };
+        // 播放音频
+        audio.play().catch(error => {
+          console.error('播放音频片段失败:', error);
+          if (error.name === 'NotAllowedError') {
+            console.log('浏览器阻止了自动播放，需要用户交互');
+            // 暂停队列播放，等待用户交互
+            isPlayingQueue = false;
+            showStreamingAudioPlayButton();
+          } else {
+            // 继续播放下一个片段
+            playNextChunk();
+          }
+        });
+      } catch (error) {
+        console.error('处理音频片段失败:', error);
+        playNextChunk();
+      }
+    }
+    playNextChunk();
+  }
+  function showStreamingAudioPlayButton() {
+    // 创建一个播放按钮用于流式音频
+    const playButton = document.createElement('button');
+    playButton.textContent = '🎵 播放流式语音';
+    playButton.style.cssText = `
+                background: #28a745;
+                color: white;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 20px;
+                font-size: 14px;
+                cursor: pointer;
+                margin: 8px 0;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            `;
+    playButton.onclick = () => {
+      isPlayingQueue = false; // 重置状态
+      playAudioQueue(); // 重新开始播放队列
+      playButton.remove();
+    };
+    // 将按钮添加到最新的机器人消息中
+    const messages = chatContainer.querySelectorAll('.message.bot');
+    if (messages.length > 0) {
+      const lastMessage = messages[messages.length - 1];
+      const content = lastMessage.querySelector('.message-content');
+      if (content) {
+        content.appendChild(playButton);
+      }
+    }
+  }
+  function onTTSComplete() {
+    console.log('🎵 TTS生成完成，队列中还有', audioQueue.length, '个音频片段，缓冲区还有', orderedAudioBuffer.size, '个片段');
+    // 处理剩余的缓冲区音频（防止有遗漏的片段）
+    if (orderedAudioBuffer.size > 0) {
+      console.log('🎵 处理缓冲区中剩余的音频片段...');
+      // 按顺序处理剩余的音频片段
+      const remainingOrders = Array.from(orderedAudioBuffer.keys()).sort((a, b) => a - b);
+      for (const order of remainingOrders) {
+        const audioChunk = orderedAudioBuffer.get(order);
+        orderedAudioBuffer.delete(order);
+        audioQueue.push(audioChunk);
+        console.log(`🎵 将缓冲区音频片段 #${order} 加入播放队列`);
+      }
+      // 如果没有在播放，开始播放队列
+      if (!isPlayingQueue && audioQueue.length > 0) {
+        console.log('🎵 开始播放剩余音频队列...');
+        playAudioQueue();
+      }
+    }
+    // 重置顺序号，为下次对话做准备
+    expectedOrder = 1;
+    console.log('🎵 已重置音频顺序号，准备下次对话');
+    // 标记TTS生成已完成
+    isTTSGenerationComplete = true;
+    // 检查是否所有音频都播放完成
+    checkAllAudioPlaybackComplete();
+  }
+  // 检查所有音频是否播放完成
+  function checkAllAudioPlaybackComplete() {
+    // 只有在TTS生成完成且没有音频在播放时才算真正完成
+    if (isTTSGenerationComplete && audioQueue.length === 0 && !isPlayingQueue && currentAudioElements.length === 0) {
+      console.log('🎵 所有音频播放完成，通知后端开始沉默检测');
+      // 通知后端音频播放完成
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'audio_playback_complete',
+          message: '音频播放完成'
+        });
+      }
+      // 重置标记
+      isTTSGenerationComplete = false;
+    }
+  }
+  // 测试浏览器音频播放能力
+  function testBrowserAudio() {
+    console.log('🧪 开始测试浏览器音频播放能力...');
+    // 创建一个简单的音频测试
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    oscillator.frequency.value = 440; // A音符
+    gainNode.gain.value = 0.1; // 低音量
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.5); // 播放0.5秒
+    console.log('✅ 音频测试完成 - 如果你听到了声音，说明浏览器音频功能正常');
+    // 同时测试通过TTS API获取音频
+    API.ttsSynthesize({text: '音频测试', user_id: 'audio_test_user'}).then(data => {
+      if (data.success && data.audio_data) {
+        console.log('🔊 收到TTS测试音频，开始播放...');
+        playTTSAudio(data.audio_data, data.format);
+      } else {
+        console.error('❌ TTS测试失败:', data);
+      }
+    }).catch(error => {
+      console.error('❌ TTS API调用失败:', error);
+    });
+  }
+  // 发送消息
+  function sendMessage() {
+    const message = messageInput.value.trim();
+    if (!message && !currentFile) return;
+    if (!wsClient || !wsClient.isOpen()) {
+      alert('连接已断开，请等待重连...');
+      return;
+    }
+    // 打断当前TTS播放
+    stopAllTTSAudio();
+    // 开始性能监测
+    startPerformanceMonitoring();
+    // 在真正发送消息时更新用户活动时间并检查回应状态
+    updateUserActivity();
+    // 显示用户消息
+    appendUserMessage(message, currentFile);
+    // 准备发送的数据
+    const messageData = {
+      type: 'chat',
+      content: message || ''
+    };
+    // 检测是否需要搜索 - 更智能的搜索触发
+    if (isSearchEnabled && message) {
+      const searchKeywords = ['搜索', '查找', '查询', '最新', '现在', '今天', '新闻', '什么是', '怎么样', '如何'];
+      const timeKeywords = ['现在', '今天', '几号', '时间', '日期'];
+      const newsKeywords = ['新闻', '最新', '热点', '时事'];
+      // 检查是否包含搜索关键词
+      const hasSearchKeyword = searchKeywords.some(keyword => message.includes(keyword));
+      // 检查是否是时间相关查询
+      const isTimeQuery = timeKeywords.some(keyword => message.includes(keyword));
+      // 检查是否是新闻相关查询
+      const isNewsQuery = newsKeywords.some(keyword => message.includes(keyword));
+      // 只有明确需要搜索的查询才触发搜索
+      if (hasSearchKeyword || isTimeQuery || isNewsQuery) {
+        messageData.search_query = message;
+      }
+    }
+    // 如果有文件，先上传文件
+    if (currentFile) {
+      uploadFile(currentFile).then(fileUrl => {
+        if (fileUrl) {
+          messageData.image_url = fileUrl;
+        }
+        wsClient.send(messageData);
+      }).catch(error => {
+        console.error('文件上传失败:', error);
+        wsClient.send(messageData);
+      });
+    } else {
+      wsClient.send(messageData);
+    }
+    // 清空输入
+    messageInput.value = '';
+    currentFile = null;
+    hideFilePreview();
+    autoResizeTextarea();
+  }
+  // 上传文件
+  async function uploadFile(file) {
+    try {
+      const fileUrl = await API.upload(file);
+      return fileUrl;
+    } catch (error) {
+      console.error('上传文件错误:', error);
+      return null;
+    }
+  }
+  // 添加用户消息
+  function appendUserMessage(text, file) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'message user';
+    let fileHtml = '';
+    if (file) {
+      if (file.type.startsWith('image/')) {
+        const imageUrl = URL.createObjectURL(file);
+        fileHtml = `<img src="${imageUrl}" class="image-preview-msg" alt="上传的图片">`;
+      } else {
+        fileHtml = `<div class="file-attachment">📄 ${file.name}</div>`;
+      }
+    }
+    // 格式化文本内容
+    const formattedText = formatMessageText(text);
+    messageDiv.innerHTML = `
+                       <div class="message-wrapper">
+                           <div class="avatar user">用户</div>
+                           <div class="message-content">
+                               ${fileHtml}
+                               ${formattedText}
+                           </div>
+                       </div>
+                   `;
+    chatMessages.appendChild(messageDiv);
+    scrollToBottom();
+  }
+  // 添加机器人消息
+  function appendBotMessage(text) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'message';
+    const formattedText = formatMessageText(text);
+    messageDiv.innerHTML = `
+                       <div class="message-wrapper">
+                           <div class="avatar bot">AI</div>
+                           <div class="message-content">${formattedText}</div>
+                       </div>
+                   `;
+    chatMessages.appendChild(messageDiv);
+    scrollToBottom();
+  }
+  // 追加到当前机器人消息
+  function appendToBotMessage(text) {
+    if (!currentBotMessage) {
+      // 如果没有当前消息，创建一个新的
+      createNewBotMessage();
+    }
+    const content = currentBotMessage.querySelector('.message-content');
+    content.textContent += text;
+    scrollToBottom();
+  }
+  // 格式化消息文本
+  function formatMessageText(text) {
+    if (!text) return '';
+    // 转义HTML
+    text = text.replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    // 处理换行
+    text = text.replace(/\n/g, '<br>');
+    // 处理代码块
+    text = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+    // 处理行内代码
+    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+    return text;
+  }
+  // 显示/隐藏打字指示器
+  function showTypingIndicator() {
+    typingIndicator.style.display = 'block';
+    scrollToBottom();
+  }
+  function hideTypingIndicator() {
+    typingIndicator.style.display = 'none';
+  }
+  // 显示搜索指示器
+  function showSearchIndicator(query) {
+    const searchIndicator = document.createElement('div');
+    searchIndicator.className = 'search-indicator';
+    searchIndicator.id = 'searchIndicator';
+    searchIndicator.innerHTML = `
+                <div class="message-wrapper">
+                    <div class="avatar bot">AI</div>
+                    <div class="search-content">正在搜索"${query}"...</div>
+                </div>
+            `;
+    chatMessages.appendChild(searchIndicator);
+    scrollToBottom();
+  }
+  // 隐藏搜索指示器
+  function hideSearchIndicator() {
+    const searchIndicator = document.getElementById('searchIndicator');
+    if (searchIndicator) {
+      searchIndicator.remove();
+    }
+  }
+  // 滚动到底部
+  function scrollToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+  // 文件选择处理
+  fileInput.addEventListener('change', function (e) {
+    const file = e.target.files[0];
+    if (file) {
+      currentFile = file;
+      showFilePreview(file);
+    }
+  });
+  // 显示文件预览
+  function showFilePreview(file) {
+    const isImage = file.type.startsWith('image/');
+    const fileSize = (file.size / 1024).toFixed(1) + ' KB';
+    let previewHtml = '';
+    if (isImage) {
+      const imageUrl = URL.createObjectURL(file);
+      previewHtml = `<img src="${imageUrl}" alt="预览">`;
+    }
+    filePreview.innerHTML = `
+                ${previewHtml}
+                <div class="file-info">
+                    <div class="file-name">${file.name}</div>
+                    <div class="file-size">${fileSize}</div>
+                </div>
+                <button class="remove-file-btn" onclick="removeFile()">✕</button>
+            `;
+    filePreview.style.display = 'flex';
+  }
+  // 隐藏文件预览
+  function hideFilePreview() {
+    filePreview.style.display = 'none';
+    filePreview.innerHTML = '';
+  }
+  // 移除文件
+  function removeFile() {
+    currentFile = null;
+    fileInput.value = '';
+    hideFilePreview();
+  }
+  // 自动调整textarea高度
+  function autoResizeTextarea() {
+    messageInput.style.height = 'auto';
+    messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
+  }
+  // 更新连接状态
+  function updateConnectionStatus(connected) {
+    if (connected) {
+      connectionDot.className = 'status-dot online';
+      connectionText.textContent = '已连接';
+    } else {
+      connectionDot.className = 'status-dot';
+      connectionText.textContent = '已断开';
+    }
+  }
+  // 更新系统状态
+  async function updateSystemStatus() {
+    try {
+      const data = await API.getStatus();
+      // 更新预热状态
+      if (data.is_warmed_up) {
+        warmupDot.className = 'status-dot online';
+        warmupText.textContent = '已预热';
+      } else {
+        warmupDot.className = 'status-dot warning';
+        warmupText.textContent = '未预热';
+      }
+      // 更新深度思考状态
+      isDeepThinking = data.deep_reasoning;
+      updateThinkingUI();
+    } catch (error) {
+      console.error('获取状态失败:', error);
+    }
+  }
+  // 更新深度思考UI
+  function updateThinkingUI() {
+    if (isDeepThinking) {
+      thinkingBtn.textContent = '关闭深度思考';
+      thinkingBtn.classList.add('active');
+      thinkingIndicator.textContent = '思考模式: 开启';
+      thinkingIndicator.classList.add('enabled');
+    } else {
+      thinkingBtn.textContent = '开启深度思考';
+      thinkingBtn.classList.remove('active');
+      thinkingIndicator.textContent = '思考模式: 关闭';
+      thinkingIndicator.classList.remove('enabled');
+    }
+  }
+  // 更新搜索UI
+  function updateSearchUI() {
+    if (isSearchEnabled) {
+      searchBtn.textContent = '关闭联网搜索';
+      searchBtn.classList.add('active');
+    } else {
+      searchBtn.textContent = '开启联网搜索';
+      searchBtn.classList.remove('active');
+    }
+  }
+  // 更新主动对话UI
+  function updateProactiveChatUI() {
+    if (isProactiveChatEnabled) {
+      proactiveChatBtn.textContent = '关闭主动对话';
+      proactiveChatBtn.classList.add('active');
+      proactiveStatus.textContent = `主动对话: 开启 (${proactiveChatInterval}秒)`;
+      proactiveStatus.classList.add('enabled');
+      // 显示调试信息
+      proactiveDebug.style.display = 'block';
+      const topicsArray = Array.from(recentTopics);
+      recentTopicsDisplay.textContent = topicsArray.length > 0 ? topicsArray.join(', ') : '无';
+      // 显示待回应状态
+      if (pendingProactiveMessage && !userResponseToProactive) {
+        pendingStatus.textContent = '⏳ 等待用户回应...';
+      } else {
+        pendingStatus.textContent = '';
+      }
+    } else {
+      proactiveChatBtn.textContent = '开启主动对话';
+      proactiveChatBtn.classList.remove('active');
+      proactiveStatus.textContent = '主动对话: 关闭';
+      proactiveStatus.classList.remove('enabled');
+      // 隐藏调试信息
+      proactiveDebug.style.display = 'none';
+    }
+  }
+  // 应用沉默时间设置
+  async function applySilenceTimeout() {
+    if (!currentUserId) {
+      console.log('❌ 无用户ID，无法设置沉默时间');
+      return;
+    }
+    const timeout = parseInt(silenceSlider.value);
+    try {
+      await API.proactiveSilenceTimeout(currentUserId, {timeout: timeout});
+      silenceTimeout = timeout;
+      console.log(`✅ 沉默时间设置成功: ${timeout}秒`);
+      updateSilenceTimeoutUI();
+    } catch (error) {
+      console.error('❌ 设置沉默时间请求失败:', error);
+    }
+  }
+  // 更新沉默时间UI
+  function updateSilenceTimeoutUI() {
+    silenceValue.textContent = silenceTimeout;
+    silenceSlider.value = silenceTimeout;
+    proactiveStatus.textContent = `智能对话: 已启用 (${silenceTimeout}秒触发)`;
+  }
+  // 加载用户的沉默时间设置
+  async function loadSilenceTimeout() {
+    if (!currentUserId) return;
+    try {
+      const result = API.proactiveSilenceTimeout(currentUserId);
+      silenceTimeout = result.silence_timeout;
+      updateSilenceTimeoutUI();
+      console.log(`✅ 加载沉默时间设置: ${silenceTimeout}秒`);
+    } catch (error) {
+      console.error('❌ 加载沉默时间设置失败:', error);
+      // 使用默认值
+      updateSilenceTimeoutUI();
+    }
+  }
+  // 停止主动对话计时器（现在由后端控制，前端不再需要定时器）
+  function stopProactiveChatTimer() {
+    console.log('ℹ️ 主动对话现在由后端智能控制，前端定时器已禁用');
+  }
+  // 更新用户活动时间（保留用于兼容性，但功能已简化）
+  function updateUserActivity() {
+    console.log('✓ 用户发送消息，后端会自动处理沉默检测');
+  }
+  // 生成追问消息 - 根据次数和性格变化
+  function generateFollowUpMessage() {
+    // 检查这是第几次追问了
+    const noResponseCount = proactiveChatHistory.filter(h => h.isFollowUp).length;
+    let followUpMessages = [];
+    if (noResponseCount === 0) {
+      // 第一次追问 - 温柔体贴
+      followUpMessages = [
+        "咦？还在吗～",
+        "嗯？是在忙什么吗？",
+        "哈哈，我是不是问得太突然了？",
+        "要是在忙的话没关系哦～"
+      ];
+    } else if (noResponseCount === 1) {
+      // 第二次追问 - 稍微有点在意
+      followUpMessages = [
+        "真的在忙吗？😅",
+        "感觉你好像不太想聊天的样子？",
+        "还是我的话题太无聊了？",
+        "要不要换个话题呀～"
+      ];
+    } else {
+      // 第三次以上 - 开始有小脾气
+      followUpMessages = [
+        "哼，感觉你根本没在听我说话！",
+        "好吧好吧，我知道我可能有点话痨...",
+        "不理人是吧？那我也不说了！😤",
+        "难道我很烦吗？有点小失落...",
+        "好吧，看起来你确实很忙，我先安静会儿～",
+        "（小声嘀咕）明明我觉得聊天挺有意思的..."
+      ];
+    }
+    return followUpMessages[Math.floor(Math.random() * followUpMessages.length)];
+  }
+  // 主动对话现在完全由后端控制，前端不再主动触发
+  console.log('ℹ️ 主动对话触发逻辑已移至后端，实现智能化管理');
+  // 生成主动对话内容
+  function generateProactiveMessage() {
+    // 定义不同类型的话题
+    const topicCategories = {
+      greeting: {
+        keywords: ["greeting", "hello"],
+        messages: [
+          "呀，今天过得怎么样？",
+          "哈喽～最近还好吗？",
+          "嗨，感觉好久没聊天了～"
+        ]
+      },
+      sharing: {
+        keywords: ["sharing", "personal_share"],
+        messages: [
+          "刚才在画画的时候突然想到你，最近在忙什么呀？",
+          "今天上课老师讲了个挺有意思的观点，想和你分享一下～",
+          "刚才路过奶茶店，突然想起你说过喜欢喝什么来着？"
+        ]
+      },
+      curious: {
+        keywords: ["curious", "question"],
+        messages: [
+          "诶，突然好奇，你平时都怎么放松的？",
+          "想问你个问题，你觉得什么事情最有成就感？",
+          "有点好奇，你是那种计划型还是随性型的人？"
+        ]
+      },
+      daily: {
+        keywords: ["daily", "life"],
+        messages: [
+          "今天在宿舍看室友画漫画，突然想问你有什么兴趣爱好？",
+          "刚才出去买文具，看到好多有意思的小东西，你平时喜欢逛这种店吗？",
+          "今天心情不错，想找人聊聊天～你在做什么呢？"
+        ]
+      },
+      random: {
+        keywords: ["random", "thoughts"],
+        messages: [
+          "刚才想到一个无聊的问题，如果可以学任何技能，你会选什么？",
+          "今天发呆的时候在想，你觉得什么颜色最有温度？",
+          "突然想到，你是喜欢热闹还是安静的环境？"
+        ]
+      }
+    };
+    // 后期对话的轻松话题
+    const casualMessages = {
+      keywords: ["casual", "relax"],
+      messages: [
+        "需要休息一下吗？",
+        "要不要换个轻松的话题？",
+        "今天聊了这么多，感觉很开心呢～",
+        "有什么想法随时跟我分享哦～",
+        "想聊点什么特别的吗？",
+        "最近有什么小确幸想分享吗？"
+      ]
+    };
+    let availableCategories = [];
+    let selectedMessage = "";
+    if (proactiveChatCount > 5) {
+      // 对话较多时，使用轻松话题
+      availableCategories = [casualMessages];
+    } else {
+      // 筛选出未最近使用的话题类别
+      availableCategories = Object.entries(topicCategories).filter(([category, data]) => {
+        return !data.keywords.some(keyword => recentTopics.has(keyword));
+      });
+      // 如果所有话题都用过了，清空历史记录重新开始
+      if (availableCategories.length === 0) {
+        recentTopics.clear();
+        availableCategories = Object.entries(topicCategories);
+      }
+    }
+    // 随机选择一个可用的话题类别
+    if (availableCategories.length > 0) {
+      const [categoryName, categoryData] = availableCategories[Math.floor(Math.random() * availableCategories.length)];
+      selectedMessage = categoryData.messages[Math.floor(Math.random() * categoryData.messages.length)];
+      // 记录使用过的关键词
+      categoryData.keywords.forEach(keyword => recentTopics.add(keyword));
+      // 限制记录的关键词数量，避免内存无限增长
+      if (recentTopics.size > 10) {
+        const firstKeyword = recentTopics.values().next().value;
+        recentTopics.delete(firstKeyword);
+      }
+    } else {
+      // 备用消息
+      selectedMessage = "有什么想聊的吗？";
+    }
+    // 记录主动对话历史
+    proactiveChatHistory.push({
+      count: proactiveChatCount,
+      message: selectedMessage,
+      timestamp: Date.now(),
+      isFollowUp: false
+    });
+    // 限制历史记录长度
+    if (proactiveChatHistory.length > 20) {
+      proactiveChatHistory.shift();
+    }
+    // 更新UI显示最新的话题状态
+    if (isProactiveChatEnabled) {
+      const topicsArray = Array.from(recentTopics);
+      recentTopicsDisplay.textContent = topicsArray.length > 0 ? topicsArray.join(', ') : '无';
+    }
+    return selectedMessage;
+  }
+  // 切换深度思考
+  async function toggleDeepThinking() {
+    try {
+      const data = await API.controlDeepReasoning(!isDeepThinking);
+      if (data.success) {
+        isDeepThinking = !isDeepThinking;
+        updateThinkingUI();
+      }
+    } catch (error) {
+      console.error('切换深度思考失败:', error);
+    }
+  }
+  // 切换联网搜索
+  function toggleSearch() {
+    isSearchEnabled = !isSearchEnabled;
+    updateSearchUI();
+  }
+  // LLM预热
+  async function warmupLLM() {
+    try {
+      warmupBtn.textContent = '🔄 预热中...';
+      warmupBtn.disabled = true;
+      const data = await API.controlWarmUp();
+      if (data.success) {
+        warmupDot.className = 'status-dot online';
+        warmupText.textContent = '已预热';
+      } else {
+        alert('LLM预热失败！');
+      }
+    } catch (error) {
+      console.error('预热失败:', error);
+      alert('预热失败：' + error.message);
+    } finally {
+      warmupBtn.textContent = '🔄 预热LLM';
+      warmupBtn.disabled = false;
+    }
+  }
+  // 清空聊天
+  function clearChat() {
+    chatMessages.innerHTML = `
+                <div class="message">
+                    <div class="message-wrapper">
+                        <div class="avatar bot">AI</div>
+                        <div class="message-content">
+                            你好！我是悠悠，一个18岁的动漫设计专业大一学妹～ 很高兴认识你！我对艺术创作和生活美学都很感兴趣，也喜欢和大家分享小众漫画和设计理念。有什么想聊的吗？
+                        </div>
+                    </div>
+                </div>
+            `;
+  }
+  // 创建新的机器人消息框
+  function createNewBotMessage() {
+    const newBotMessage = document.createElement('div');
+    newBotMessage.className = 'message';
+    newBotMessage.innerHTML = `
+                <div class="message-wrapper">
+                    <div class="avatar bot">AI</div>
+                    <div class="message-content"></div>
+                </div>
+            `;
+    chatMessages.appendChild(newBotMessage);
+    currentBotMessage = newBotMessage; // 更新当前消息引用
+    scrollToBottom();
+  }
+  // 事件监听
+  sendBtn.addEventListener('click', sendMessage);
+  messageInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  messageInput.addEventListener('input', function (e) {
+    // 用户开始输入，也算作活动
+    lastUserActivityTime = Date.now();
+    console.log('用户输入活动:', new Date().toLocaleTimeString());
+    // 检查是否需要标记为对主动对话的回应
+    if (pendingProactiveMessage && lastProactiveChatTime > 0) {
+      const timeSinceProactive = Date.now() - lastProactiveChatTime;
+      console.log(`用户输入 - 距离上次主动对话: ${Math.floor(timeSinceProactive / 1000)}秒`);
+      // 如果用户在主动对话后30秒内开始输入，标记为回应
+      if (timeSinceProactive < 30000) {
+        console.log('✓ 用户开始输入，标记为回应主动对话');
+        userResponseToProactive = true;
+        pendingProactiveMessage = null;
+        updateProactiveChatUI();
+      }
+    }
+    autoResizeTextarea(e);
+  });
+  warmupBtn.addEventListener('click', warmupLLM);
+  thinkingBtn.addEventListener('click', toggleDeepThinking);
+  searchBtn.addEventListener('click', toggleSearch);
+  // 沉默时间配置事件监听器
+  silenceSlider.addEventListener('input', function (e) {
+    const value = parseInt(e.target.value);
+    silenceValue.textContent = value;
+  });
+  applySilenceBtn.addEventListener('click', applySilenceTimeout);
+  // 事件监听器
+  usernameInput.addEventListener('input', function (e) {
+    searchUsers(e.target.value);
+  });
+  usernameInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleUserLogin();
+    }
+  });
+  loginBtn.addEventListener('click', handleUserLogin);
+  manageBtn.addEventListener('click', openUserManagement);
+  logoutBtn.addEventListener('click', logoutUser);
+  syncUserBtn.addEventListener('click', handleManualSync);
+  switchUserBtn.addEventListener('click', showSwitchUserDialog);
+  switchLoginBtn.addEventListener('click', handleUserSwitch);
+  cancelSwitchBtn.addEventListener('click', hideSwitchUserDialog);
+  // 切换用户弹窗的键盘事件
+  switchUsernameInput.addEventListener('keypress', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleUserSwitch();
+    }
+  });
+  // ESC键关闭切换用户弹窗
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && switchUserOverlay.style.display === 'flex') {
+      hideSwitchUserDialog();
+    }
+  });
+  // 长按空格键ASR监听
+  document.addEventListener('keydown', function (e) {
+    // 调试信息
+    if (e.code === 'Space') {
+      console.log('🎤 检测到空格键按下');
+      console.log('🎤 e.code:', e.code);
+      console.log('🎤 document.activeElement:', document.activeElement);
+      console.log('🎤 document.activeElement.id:', document.activeElement ? document.activeElement.id : 'null');
+      console.log('🎤 messageInput:', messageInput);
+      console.log('🎤 messageInput.id:', messageInput ? messageInput.id : 'null');
+      console.log('🎤 activeElement === messageInput:', document.activeElement === messageInput);
+      // 更宽松的条件：只要是在messageInput或者没有其他输入元素获得焦点
+      const isInputElement = document.activeElement &&
+        (document.activeElement.tagName === 'INPUT' ||
+          document.activeElement.tagName === 'TEXTAREA' ||
+          document.activeElement.contentEditable === 'true');
+      console.log('🎤 当前焦点元素是输入元素:', isInputElement);
+      console.log('🎤 当前焦点元素标签:', document.activeElement ? document.activeElement.tagName : 'null');
+      // 如果当前焦点在messageInput上，或者没有其他输入元素获得焦点
+      if (document.activeElement === messageInput ||
+        (document.activeElement && document.activeElement.id === 'messageInput')) {
+        console.log('🎤 空格键条件满足（messageInput焦点），调用handleSpaceKeyDown');
+        handleSpaceKeyDown(e);
+      } else {
+        console.log('🎤 空格键条件不满足，跳过处理');
+        // 临时测试：如果不是在其他输入框中，也尝试触发
+        if (!isInputElement || document.activeElement.tagName === 'BODY') {
+          console.log('🎤 临时测试：在非输入元素中也尝试触发ASR');
+          handleSpaceKeyDown(e);
+        }
+      }
+    }
+  });
+  document.addEventListener('keyup', function (e) {
+    if (e.code === 'Space') {
+      console.log('🎤 空格键松开事件触发，调用handleSpaceKeyUp');
+      handleSpaceKeyUp(e);
+    }
+  });
+  // 点击建议外部关闭建议列表
+  document.addEventListener('click', function (e) {
+    if (!usernameInput.contains(e.target) && !userSuggestions.contains(e.target)) {
+      userSuggestions.style.display = 'none';
+    }
+  });
+  // 初始化
+  updateSystemStatus();
+  setInterval(updateSystemStatus, 5000); // 每5秒更新状态
+  // 显示登录界面（不自动连接WebSocket）
+  // 性能监测函数
+  function startPerformanceMonitoring() {
+    // 重置监测状态
+    performanceMetrics.messageStartTime = Date.now();
+    performanceMetrics.llmFirstTokenTime = null;
+    performanceMetrics.ttsFirstPacketTime = null;
+    performanceMetrics.endToEndTime = null;
+    performanceMetrics.isLLMFirstToken = false;
+    performanceMetrics.isTTSFirstPacket = false;
+    // 更新UI状态
+    updatePerformanceUI('llmStatus', '测量中...', 'status-measuring');
+    updatePerformanceUI('ttsStatus', '等待中...', 'status-waiting');
+    updatePerformanceUI('e2eStatus', '测量中...', 'status-measuring');
+    document.getElementById('llmFirstTokenTime').textContent = '--';
+    document.getElementById('ttsFirstPacketTime').textContent = '--';
+    document.getElementById('endToEndTime').textContent = '--';
+    console.log('🚀 开始性能监测...');
+  }
+  function recordLLMFirstToken() {
+    if (!performanceMetrics.isLLMFirstToken && performanceMetrics.messageStartTime) {
+      performanceMetrics.llmFirstTokenTime = Date.now() - performanceMetrics.messageStartTime;
+      performanceMetrics.isLLMFirstToken = true;
+      // 更新UI
+      document.getElementById('llmFirstTokenTime').textContent = performanceMetrics.llmFirstTokenTime + 'ms';
+      updatePerformanceUI('llmStatus', '已完成', 'status-completed');
+      console.log(`⚡ LLM首字响应时间: ${performanceMetrics.llmFirstTokenTime}ms`);
+    }
+  }
+  function recordTTSFirstPacket() {
+    if (!performanceMetrics.isTTSFirstPacket && performanceMetrics.messageStartTime) {
+      performanceMetrics.ttsFirstPacketTime = Date.now() - performanceMetrics.messageStartTime;
+      performanceMetrics.isTTSFirstPacket = true;
+      // 计算端到端延迟
+      performanceMetrics.endToEndTime = performanceMetrics.ttsFirstPacketTime;
+      // 更新UI
+      document.getElementById('ttsFirstPacketTime').textContent = performanceMetrics.ttsFirstPacketTime + 'ms';
+      document.getElementById('endToEndTime').textContent = performanceMetrics.endToEndTime + 'ms';
+      updatePerformanceUI('ttsStatus', '已完成', 'status-completed');
+      updatePerformanceUI('e2eStatus', '已完成', 'status-completed');
+      console.log(`🎵 TTS首包回复时间: ${performanceMetrics.ttsFirstPacketTime}ms`);
+      console.log(`🔄 端到端延迟: ${performanceMetrics.endToEndTime}ms`);
+    }
+  }
+  function updatePerformanceUI(elementId, text, className) {
+    const element = document.getElementById(elementId);
+    if (element) {
+      element.textContent = text;
+      element.className = `metric-status-sidebar ${className}`;
+    }
+  }
+  function resetPerformanceMetrics() {
+    performanceMetrics = {
+      messageStartTime: null,
+      llmFirstTokenTime: null,
+      ttsFirstPacketTime: null,
+      endToEndTime: null,
+      isLLMFirstToken: false,
+      isTTSFirstPacket: false
+    };
+    // 重置UI
+    document.getElementById('llmFirstTokenTime').textContent = '--';
+    document.getElementById('ttsFirstPacketTime').textContent = '--';
+    document.getElementById('endToEndTime').textContent = '--';
+    updatePerformanceUI('llmStatus', '等待中...', 'status-waiting');
+    updatePerformanceUI('ttsStatus', '等待中...', 'status-waiting');
+    updatePerformanceUI('e2eStatus', '等待中...', 'status-waiting');
+    console.log('🔄 性能监测数据已重置');
+  }
+  // 音色切换功能
+  function changeVoice() {
+    const selector = document.getElementById('voiceSelector');
+    const status = document.getElementById('voiceStatus');
+    if (selector && status) {
+      currentVoice = selector.value;
+      const voiceName = voiceNames[currentVoice] || '未知音色';
+      status.textContent = `当前: ${voiceName}`;
+      console.log(`🎵 音色已切换为: ${voiceName} (${currentVoice})`);
+      // 发送音色切换请求到后端
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'change_voice',
+          voice: currentVoice
+        });
+        console.log(`📤 音色切换请求已发送: ${currentVoice}`);
+      }
+    }
+  }
+  // 同步当前TTS设置到后端
+  function syncCurrentTTSSettings() {
+    console.log('🔄 同步TTS设置到后端:', {voice: currentVoice, speed: currentSpeed});
+    if (wsClient && wsClient.isOpen()) {
+      wsClient.send({
+        type: 'sync_tts_settings',
+        voice: currentVoice,
+        speed: currentSpeed
+      });
+      console.log('📤 TTS设置同步请求已发送');
+    } else {
+      console.log('⚠️ WebSocket未连接，无法同步TTS设置');
+    }
+  }
+  // ASR切换函数
+  function changeASR() {
+    const asrSelector = document.getElementById('asrSelector');
+    const asrStatus = document.getElementById('asrStatus');
+    if (asrSelector && asrStatus) {
+      currentASR = asrSelector.value;
+      const asrName = asrNames[currentASR] || '未知ASR';
+      asrStatus.textContent = `当前: ${asrName}`;
+      console.log('ASR切换为:', asrName, currentASR);
+      // 发送ASR切换请求到后端
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'change_asr',
+          asr_type: currentASR
+        });
+        console.log(`📤 ASR切换请求已发送: ${currentASR}`);
+      }
+    }
+  }
+  // 初始化ASR选择器
+  function initASRSelector() {
+    const selector = document.getElementById('asrSelector');
+    const status = document.getElementById('asrStatus');
+    if (selector && status) {
+      selector.value = currentASR;
+      const asrName = asrNames[currentASR];
+      status.textContent = `当前: ${asrName}`;
+      console.log(`🎤 ASR选择器已初始化: ${asrName}`);
+    }
+  }
+  // 初始化音色选择器
+  function initVoiceSelector() {
+    const selector = document.getElementById('voiceSelector');
+    const status = document.getElementById('voiceStatus');
+    if (selector && status) {
+      selector.value = currentVoice;
+      const voiceName = voiceNames[currentVoice];
+      status.textContent = `当前: ${voiceName}`;
+      console.log(`🎵 音色选择器已初始化: ${voiceName}`);
+    }
+  }
+  // 语速调节功能
+  function updateSpeedDisplay() {
+    const slider = document.getElementById('speedSlider');
+    const status = document.getElementById('speedStatus');
+    if (slider && status) {
+      const speed = parseFloat(slider.value);
+      status.textContent = `当前: ${speed.toFixed(1)}x`;
+    }
+  }
+  function changeSpeed() {
+    const slider = document.getElementById('speedSlider');
+    const status = document.getElementById('speedStatus');
+    if (slider && status) {
+      currentSpeed = parseFloat(slider.value);
+      status.textContent = `当前: ${currentSpeed.toFixed(1)}x`;
+      console.log(`🎚️ 语速已调节为: ${currentSpeed.toFixed(1)}x`);
+      // 发送语速调节请求到后端
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'change_speed',
+          speed: currentSpeed
+        });
+        console.log(`📤 语速调节请求已发送: ${currentSpeed}`);
+      }
+      // 显示语速调节通知
+      let speedText = '';
+      if (currentSpeed < 0.8) {
+        speedText = '慢速';
+      } else if (currentSpeed > 1.2) {
+        speedText = '快速';
+      } else {
+        speedText = '正常';
+      }
+      showVoiceChangeNotification(`语速已调节为: ${currentSpeed.toFixed(1)}x (${speedText})`, 'info');
+    }
+  }
+  // 初始化语速控制器
+  function initSpeedControl() {
+    const slider = document.getElementById('speedSlider');
+    const status = document.getElementById('speedStatus');
+    if (slider && status) {
+      slider.value = currentSpeed;
+      status.textContent = `当前: ${currentSpeed.toFixed(1)}x`;
+      console.log(`🎚️ 语速控制器已初始化: ${currentSpeed.toFixed(1)}x`);
+    }
+  }
+  // 对话阶段管理
+  function updateConversationStage(stageInfo) {
+    const currentStage = document.getElementById('currentStage');
+    const turnCount = document.getElementById('turnCount');
+    const stageDescription = document.getElementById('stageDescription');
+    if (currentStage && turnCount && stageDescription) {
+      currentStage.textContent = stageInfo.stage_name;
+      turnCount.textContent = `第 ${stageInfo.turn_count} 轮对话`;
+      stageDescription.textContent = stageInfo.description;
+      // 更新关键信息状态
+      if (stageInfo.key_info_status) {
+        updateKeyInfoStatus(stageInfo.key_info_status, stageInfo.info_completion);
+      }
+      // 更新阶段选择器（如果不是手动模式）
+      if (!stageInfo.is_manual) {
+        const stageSelector = document.getElementById('stageSelector');
+        if (stageSelector) {
+          stageSelector.value = stageInfo.stage;
+        }
+      }
+      console.log(`💬 对话阶段已更新: ${stageInfo.stage_name} (第${stageInfo.turn_count}轮) 信息完成度: ${stageInfo.info_completion}%`);
+    }
+  }
+  // 更新关键信息状态显示
+  function updateKeyInfoStatus(keyInfo, completion) {
+    const nameCheck = document.getElementById('nameCheck');
+    const identityCheck = document.getElementById('identityCheck');
+    const hobbiesCheck = document.getElementById('hobbiesCheck');
+    const infoCompletion = document.getElementById('infoCompletion');
+    if (nameCheck && identityCheck && hobbiesCheck && infoCompletion) {
+      nameCheck.textContent = keyInfo.name ? '✅' : '❌';
+      identityCheck.textContent = keyInfo.identity ? '✅' : '❌';
+      hobbiesCheck.textContent = keyInfo.hobbies ? '✅' : '❌';
+      infoCompletion.textContent = `信息完成度: ${Math.round(completion)}%`;
+      console.log(`📊 关键信息状态: 姓名${keyInfo.name ? '✅' : '❌'} 身份${keyInfo.identity ? '✅' : '❌'} 爱好${keyInfo.hobbies ? '✅' : '❌'} (${Math.round(completion)}%)`);
+    }
+  }
+  // 初始化对话阶段显示
+  function initConversationStage() {
+    // 初始状态已在HTML中设置，无需额外初始化
+    console.log('💬 对话阶段显示已初始化');
+    // 初始化阶段选择器
+    const stageSelector = document.getElementById('stageSelector');
+    if (stageSelector) {
+      stageSelector.value = 'initial_meeting';
+    }
+  }
+  // 阶段手动调节功能
+  function changeStage() {
+    const stageSelector = document.getElementById('stageSelector');
+    const stageControlStatus = document.getElementById('stageControlStatus');
+    if (stageSelector && stageControlStatus) {
+      const selectedStage = stageSelector.value;
+      // 设置为手动模式
+      isManualStageControl = true;
+      manualStage = selectedStage;
+      stageControlStatus.textContent = '手动模式';
+      stageControlStatus.style.color = '#f59e0b';
+      console.log(`🎛️ 手动设置对话阶段为: ${selectedStage}`);
+      // 发送阶段调节请求到后端
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'manual_stage_change',
+          stage: selectedStage
+        });
+        console.log(`📤 手动阶段调节请求已发送: ${selectedStage}`);
+      }
+      // 显示阶段调节通知
+      const stageNames = {
+        'initial_meeting': '初识阶段',
+        'getting_to_know': '了解阶段',
+        'new_friends': '新朋友阶段',
+        'close_friends': '普通朋友阶段',
+        'ambiguous': '暧昧阶段',
+        'love': '恋爱阶段'
+      };
+      const stageName = stageNames[selectedStage] || selectedStage;
+      showVoiceChangeNotification(`对话阶段已手动调节为: ${stageName}`, 'info');
+    }
+  }
+  // 重置为自动模式
+  function resetToAutoStage() {
+    isManualStageControl = false;
+    manualStage = null;
+    const stageControlStatus = document.getElementById('stageControlStatus');
+    if (stageControlStatus) {
+      stageControlStatus.textContent = '自动模式';
+      stageControlStatus.style.color = '#6b7280';
+    }
+    console.log('🔄 对话阶段已重置为自动模式');
+    // 发送重置请求到后端
+    if (wsClient && wsClient.isOpen()) {
+      wsClient.send({
+        type: 'reset_stage_auto'
+      });
+    }
+  }
+  // 显示音色切换通知
+  function showVoiceChangeNotification(message, type = 'info') {
+    // 创建通知元素
+    const notification = document.createElement('div');
+    notification.className = `voice-notification voice-notification-${type}`;
+    notification.textContent = message;
+    // 添加样式
+    notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
+                color: white;
+                padding: 12px 20px;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+                z-index: 10000;
+                font-size: 14px;
+                font-weight: 500;
+                opacity: 0;
+                transform: translateX(100%);
+                transition: all 0.3s ease;
+            `;
+    // 添加到页面
+    document.body.appendChild(notification);
+    // 显示动画
+    setTimeout(() => {
+      notification.style.opacity = '1';
+      notification.style.transform = 'translateX(0)';
+    }, 100);
+    // 自动移除
+    setTimeout(() => {
+      notification.style.opacity = '0';
+      notification.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        if (notification.parentNode) {
+          notification.parentNode.removeChild(notification);
+        }
+      }, 300);
+    }, 3000);
+  }
+  // 长按空格键ASR处理函数
+  function handleSpaceKeyDown(e) {
+    console.log('🎤 handleSpaceKeyDown被调用');
+    console.log('🎤 当前状态 - isSpaceKeyPressed:', isSpaceKeyPressed);
+    console.log('🎤 当前状态 - isSpaceKeyASRActive:', isSpaceKeyASRActive);
+    // 如果已经在处理空格键，忽略重复事件
+    if (isSpaceKeyPressed) {
+      console.log('🎤 空格键已被按下，忽略重复事件');
+      return;
+    }
+    // 阻止空格键的默认行为（防止在输入框中输入空格）
+    e.preventDefault();
+    isSpaceKeyPressed = true;
+    spaceKeyStartTime = Date.now();
+    console.log('🎤 空格键按下，开始计时...', 'SPACE_KEY_HOLD_THRESHOLD:', SPACE_KEY_HOLD_THRESHOLD);
+    // 设置0.4秒后开始ASR的定时器
+    spaceKeyTimer = setTimeout(async () => {
+      console.log('🎤 长按空格键0.4秒，开始ASR');
+      await startSpaceKeyASR();
+    }, SPACE_KEY_HOLD_THRESHOLD);
+  }
+  function handleSpaceKeyUp(e) {
+    if (!isSpaceKeyPressed) return;
+    isSpaceKeyPressed = false;
+    const holdDuration = Date.now() - spaceKeyStartTime;
+    console.log(`🎤 空格键松开，持续时间: ${holdDuration}ms`);
+    // 清除定时器
+    if (spaceKeyTimer) {
+      clearTimeout(spaceKeyTimer);
+      spaceKeyTimer = null;
+    }
+    // 如果ASR已经激活，停止它
+    if (isSpaceKeyASRActive) {
+      console.log('🎤 空格键松开，停止ASR');
+      stopSpaceKeyASR();
+    } else if (holdDuration < SPACE_KEY_HOLD_THRESHOLD) {
+      // 如果按下时间不足0.4秒，在输入框中添加空格
+      const messageInput = document.getElementById('messageInput');
+      const cursorPos = messageInput.selectionStart;
+      const textBefore = messageInput.value.substring(0, cursorPos);
+      const textAfter = messageInput.value.substring(cursorPos);
+      messageInput.value = textBefore + ' ' + textAfter;
+      messageInput.selectionStart = messageInput.selectionEnd = cursorPos + 1;
+      console.log('🎤 短按空格键，插入空格字符');
+    }
+  }
+  async function startSpaceKeyASR() {
+    if (isSpaceKeyASRActive) return;
+    try {
+      isSpaceKeyASRActive = true;
+      console.log('🎤 开始长按空格键ASR模式');
+      // 显示ASR状态
+      const asrStatus = document.getElementById('asrStatus');
+      const asrText = document.getElementById('asrText');
+      asrStatus.style.display = 'block';
+      asrText.textContent = '长按空格键识别中...';
+      // 重置ASR相关变量
+      currentASRText = '';
+      bestASRText = '';
+      // 启动ASR
+      await startASR();
+    } catch (error) {
+      console.error('启动长按空格键ASR失败:', error);
+      isSpaceKeyASRActive = false;
+      hideASRStatus();
+    }
+  }
+  async function stopSpaceKeyASR() {
+    if (!isSpaceKeyASRActive) return;
+    console.log('🎤 停止长按空格键ASR模式');
+    isSpaceKeyASRActive = false;
+    try {
+      // 停止ASR
+      await stopASR();
+      // 等待一小段时间让ASR处理完最后的结果
+      setTimeout(() => {
+        // 如果有识别结果，发送消息
+        if (bestASRText && bestASRText.trim()) {
+          console.log('🎤 长按空格键ASR完成，发送结果:', bestASRText);
+          const messageInput = document.getElementById('messageInput');
+          messageInput.value = bestASRText.trim();
+          sendMessage();
+        } else {
+          console.log('🎤 长按空格键ASR无有效结果');
+          hideASRStatus();
+        }
+      }, 500); // 等待500ms让ASR完成最后的处理
+    } catch (error) {
+      console.error('停止长按空格键ASR失败:', error);
+      hideASRStatus();
+    }
+  }
+  function hideASRStatus() {
+    const asrStatus = document.getElementById('asrStatus');
+    asrStatus.style.display = 'none';
+  }
+  // ASR相关函数 - 现在只支持长按空格键模式
+  async function toggleASR() {
+    // 禁用原有的持续监听模式，引导用户使用长按空格键
+    showVoiceChangeNotification('请使用长按空格键进行语音输入', 'info');
+    console.log('🎤 ASR按钮已禁用，请使用长按空格键进行语音输入');
+  }
+  async function startASR() {
+    try {
+      console.log('🎤 开始ASR录音');
+      // 请求麦克风权限
+      audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true
+        }
+      });
+      // 科大讯飞ASR需要PCM格式，使用AudioContext进行实时转换
+      console.log('🎤 使用AudioContext进行PCM音频处理');
+      // 创建AudioContext用于音频处理
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)({
+        sampleRate: 16000 // 科大讯飞要求16kHz采样率
+      });
+      const source = audioContext.createMediaStreamSource(audioStream);
+      // 创建ScriptProcessorNode进行音频数据处理 - 使用更小的缓冲区提高响应速度
+      const processor = audioContext.createScriptProcessor(1024, 1, 1);
+      processor.onaudioprocess = (event) => {
+        if (isRecording && wsClient && wsClient.readyState === WebSocket.OPEN) {
+          const inputBuffer = event.inputBuffer;
+          const inputData = inputBuffer.getChannelData(0);
+          // 计算音量（RMS值）
+          let sum = 0;
+          for (let i = 0; i < inputData.length; i++) {
+            sum += inputData[i] * inputData[i];
+          }
+          const rms = Math.sqrt(sum / inputData.length);
+          // 检测是否为静音
+          const isSilent = rms < volumeThreshold;
+          // 转换为16位PCM
+          const pcmData = new Int16Array(inputData.length);
+          for (let i = 0; i < inputData.length; i++) {
+            // 将float32转换为int16
+            const sample = Math.max(-1, Math.min(1, inputData[i]));
+            pcmData[i] = sample * 0x7FFF;
+          }
+          // 转换为base64并发送
+          const base64String = btoa(String.fromCharCode(...new Uint8Array(pcmData.buffer)));
+          console.log('🎤 发送PCM音频数据块:', base64String.length, 'chars, 音量:', rms.toFixed(4), isSilent ? '(静音)' : '(有声)');
+          wsClient.send({
+            type: 'audio_chunk',
+            audio_data: base64String
+          });
+          // 停顿检测逻辑
+          handleSilenceDetection(isSilent);
+        }
+      };
+      source.connect(processor);
+      processor.connect(audioContext.destination);
+      // 保存AudioContext相关对象用于清理
+      window.currentAudioContext = audioContext;
+      window.currentProcessor = processor;
+      // 开始音频处理（AudioContext会自动开始处理音频流）
+      isRecording = true;
+      recordingStartTime = Date.now();
+      // 更新UI
+      updateASRUI();
+      // 通知服务器开始ASR
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'start_asr'
+        });
+      }
+    } catch (error) {
+      console.error('❌ 启动ASR失败:', error);
+      onASRError(`启动录音失败: ${error.message}`);
+    }
+  }
+  async function stopASR() {
+    try {
+      console.log('🎤 停止ASR录音');
+      // 清除自动发送定时器
+      if (autoSendTimer) {
+        clearTimeout(autoSendTimer);
+        autoSendTimer = null;
+      }
+      // 清理AudioContext资源
+      if (window.currentProcessor) {
+        window.currentProcessor.disconnect();
+        window.currentProcessor = null;
+      }
+      if (window.currentAudioContext) {
+        window.currentAudioContext.close();
+        window.currentAudioContext = null;
+      }
+      if (audioStream) {
+        audioStream.getTracks().forEach(track => track.stop());
+        audioStream = null;
+      }
+      isRecording = false;
+      mediaRecorder = null;
+      // 重置ASR相关变量
+      currentASRText = '';
+      bestASRText = '';
+      lastASRResultTime = null;
+      // 更新UI
+      updateASRUI();
+      // 通知服务器停止ASR
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'stop_asr'
+        });
+      }
+    } catch (error) {
+      console.error('❌ 停止ASR失败:', error);
+      onASRError(`停止录音失败: ${error.message}`);
+    }
+  }
+  // 持续监听ASR函数
+  async function startContinuousASR() {
+    try {
+      console.log('🎤 开始持续ASR监听');
+      isContinuousMode = true;
+      // 请求麦克风权限
+      audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true
+        }
+      });
+      // 创建AudioContext用于音频处理
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)({
+        sampleRate: 16000
+      });
+      const source = audioContext.createMediaStreamSource(audioStream);
+      const processor = audioContext.createScriptProcessor(1024, 1, 1);
+      processor.onaudioprocess = (event) => {
+        if (isRecording && wsClient && wsClient.readyState === WebSocket.OPEN) {
+          const inputBuffer = event.inputBuffer;
+          const inputData = inputBuffer.getChannelData(0);
+          // 计算音量（RMS值）
+          let sum = 0;
+          for (let i = 0; i < inputData.length; i++) {
+            sum += inputData[i] * inputData[i];
+          }
+          const rms = Math.sqrt(sum / inputData.length);
+          // 检测是否为静音
+          const isSilent = rms < volumeThreshold;
+          // 转换为16位PCM
+          const pcmData = new Int16Array(inputData.length);
+          for (let i = 0; i < inputData.length; i++) {
+            const sample = Math.max(-1, Math.min(1, inputData[i]));
+            pcmData[i] = sample * 0x7FFF;
+          }
+          // 转换为base64并发送
+          const base64String = btoa(String.fromCharCode(...new Uint8Array(pcmData.buffer)));
+          wsClient.send({
+            type: 'audio_chunk',
+            audio_data: base64String
+          });
+          // 持续模式的沉默检测
+          handleContinuousSilenceDetection(isSilent);
+        }
+      };
+      source.connect(processor);
+      processor.connect(audioContext.destination);
+      // 保存AudioContext相关对象用于清理
+      window.currentAudioContext = audioContext;
+      window.currentProcessor = processor;
+      // 开始音频处理
+      isRecording = true;
+      recordingStartTime = Date.now();
+      // 更新UI
+      updateContinuousASRUI();
+      // 通知服务器开始ASR
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'start_asr'
+        });
+      }
+    } catch (error) {
+      console.error('❌ 启动持续ASR失败:', error);
+      onASRError(`启动持续录音失败: ${error.message}`);
+    }
+  }
+  async function stopContinuousASR() {
+    try {
+      console.log('🎤 停止持续ASR监听');
+      isContinuousMode = false;
+      // 清除持续沉默定时器
+      if (continuousSilenceTimer) {
+        clearTimeout(continuousSilenceTimer);
+        continuousSilenceTimer = null;
+      }
+      // 清理AudioContext资源
+      if (window.currentProcessor) {
+        window.currentProcessor.disconnect();
+        window.currentProcessor = null;
+      }
+      if (window.currentAudioContext) {
+        window.currentAudioContext.close();
+        window.currentAudioContext = null;
+      }
+      if (audioStream) {
+        audioStream.getTracks().forEach(track => track.stop());
+        audioStream = null;
+      }
+      isRecording = false;
+      mediaRecorder = null;
+      // 重置ASR相关变量
+      currentASRText = '';
+      bestASRText = '';
+      lastASRResultTime = null;
+      lastVoiceActivity = null;
+      // 更新UI
+      updateContinuousASRUI();
+      // 通知服务器停止ASR
+      if (wsClient && wsClient.isOpen()) {
+        wsClient.send({
+          type: 'stop_asr'
+        });
+      }
+    } catch (error) {
+      console.error('❌ 停止持续ASR失败:', error);
+      onASRError(`停止持续录音失败: ${error.message}`);
+    }
+  }
+  function updateASRUI() {
+    const asrBtn = document.getElementById('asrBtn');
+    const asrStatus = document.getElementById('asrStatus');
+    if (isRecording) {
+      asrBtn.textContent = '🔴';
+      asrBtn.classList.add('recording');
+      asrBtn.title = '点击停止录音';
+      asrStatus.style.display = 'block';
+    } else {
+      asrBtn.textContent = '🎤';
+      asrBtn.classList.remove('recording');
+      asrBtn.title = '点击开始录音';
+      asrStatus.style.display = 'none';
+    }
+  }
+  function updateContinuousASRUI() {
+    const asrBtn = document.getElementById('asrBtn');
+    const asrStatus = document.getElementById('asrStatus');
+    if (isRecording && isContinuousMode) {
+      asrBtn.textContent = '🔴';
+      asrBtn.classList.add('recording');
+      asrBtn.title = '持续监听中 - 点击停止';
+      asrStatus.style.display = 'block';
+      document.getElementById('asrText').textContent = '持续监听中...';
+    } else {
+      asrBtn.textContent = '🎤';
+      asrBtn.classList.remove('recording');
+      asrBtn.title = '点击开始持续监听';
+      asrStatus.style.display = 'none';
+    }
+  }
+  // 持续模式的沉默检测 - 已禁用自动发送
+  function handleContinuousSilenceDetection(isSilent) {
+    const now = Date.now();
+    if (!isSilent) {
+      // 有声音活动
+      lastVoiceActivity = now;
+      // 清除沉默定时器（但不再用于自动发送）
+      if (continuousSilenceTimer) {
+        clearTimeout(continuousSilenceTimer);
+        continuousSilenceTimer = null;
+      }
+    }
+    // 移除了基于沉默时间的自动发送逻辑
+    // 现在只支持长按空格键主动触发发送
+  }
+  // 发送持续模式的ASR结果并重新开始 - 已禁用自动调用
+  function sendContinuousASRResult() {
+    // 此函数不再被自动调用，只保留用于清理状态
+    console.log('🎤 持续模式自动发送已禁用，请使用长按空格键');
+    // 清除定时器
+    if (continuousSilenceTimer) {
+      clearTimeout(continuousSilenceTimer);
+      continuousSilenceTimer = null;
+    }
+    // 不再自动发送消息，只重置状态
+    resetContinuousASRState();
+  }
+  // 重置持续模式的ASR状态
+  function resetContinuousASRState() {
+    currentASRText = '';
+    bestASRText = '';
+    lastASRResultTime = null;
+    lastVoiceActivity = null;
+    // 更新显示
+    const asrText = document.getElementById('asrText');
+    asrText.textContent = '持续监听中...';
+    // 清空输入框
+    const messageInput = document.getElementById('messageInput');
+    messageInput.value = '';
+    console.log('🎤 持续模式状态已重置，准备下一轮识别');
+  }
+  // ASR事件处理函数
+  function onASRStarted() {
+    console.log('🎤 ASR识别已启动');
+    document.getElementById('asrText').textContent = '正在识别语音...';
+  }
+  function onASRResult(text, isFinal, confidence) {
+    const asrText = document.getElementById('asrText');
+    const messageInput = document.getElementById('messageInput');
+    // 更新当前识别文本
+    currentASRText = text;
+    lastASRResultTime = Date.now();
+    // 如果当前结果比之前的结果更长或更有意义，就更新最佳结果
+    if (text && text.trim() && (text.length > bestASRText.length || !bestASRText)) {
+      bestASRText = text;
+    }
+    // 长按空格键ASR模式处理
+    if (isSpaceKeyASRActive) {
+      if (text && text.trim()) {
+        // 实时更新显示，但不发送消息
+        messageInput.value = text;
+        asrText.textContent = `长按识别: ${text}`;
+        console.log('🎤 长按空格键识别结果:', text, '(final:', isFinal, ')');
+        // 更新最佳结果
+        if (text.trim() !== '。' && text.trim() !== '，' && text.trim() !== '？' && text.trim() !== '！') {
+          bestASRText = text;
+        }
+      }
+      // 长按模式不自动发送，等待用户松开空格键
+      return;
+    }
+    // 持续模式处理
+    if (isContinuousMode) {
+      // 持续模式下的处理
+      if (text && text.trim()) {
+        // 实时更新显示
+        messageInput.value = text;
+        asrText.textContent = `持续识别: ${text}`;
+        console.log('🎤 持续模式识别结果:', text, '(final:', isFinal, ')');
+        // 更新最佳结果
+        if (text.trim() !== '。' && text.trim() !== '，' && text.trim() !== '？' && text.trim() !== '！') {
+          bestASRText = text;
+        }
+      }
+      // 持续模式不需要手动发送，由沉默检测自动处理
+      return;
+    }
+    // 非持续模式的原有逻辑
+    if (isFinal) {
+      // 最终结果 - 但不依赖最终结果来发送消息
+      console.log('🎤 ASR最终结果:', text);
+      // 如果最终结果不是纯标点符号，使用它
+      if (text && text.trim() && text.trim() !== '。' && text.trim() !== '，' && text.trim() !== '？' && text.trim() !== '！') {
+        bestASRText = text;
+        messageInput.value = text;
+        asrText.textContent = `识别完成: ${text}`;
+      } else {
+        // 最终结果是标点符号，使用最佳结果
+        messageInput.value = bestASRText;
+        asrText.textContent = `识别完成: ${bestASRText}`;
+        console.log('🎤 最终结果为标点，使用最佳结果:', bestASRText);
+      }
+      // 清除自动发送定时器
+      if (autoSendTimer) {
+        clearTimeout(autoSendTimer);
+        autoSendTimer = null;
+      }
+      // 移除自动发送检测，现在只支持长按空格键发送
+      // if (bestASRText.trim()) {
+      //     startAutoSendDetection();
+      // }
+    } else {
+      // 中间结果，实时更新输入框和显示
+      messageInput.value = text; // 实时更新输入框
+      asrText.textContent = `识别中: ${text}`;
+      console.log('🎤 ASR中间结果:', text);
+      // 重置自动发送定时器
+      if (autoSendTimer) {
+        clearTimeout(autoSendTimer);
+      }
+      // 移除自动发送检测，现在只支持长按空格键发送
+      // if (text.trim()) {
+      //     startAutoSendDetection();
+      // }
+    }
+  }
+  function onASRStopped() {
+    console.log('🎤 ASR识别已停止');
+    isRecording = false;
+    if (isContinuousMode) {
+      updateContinuousASRUI();
+    } else {
+      updateASRUI();
+    }
+  }
+  function onASRError(error) {
+    console.error('❌ ASR错误:', error);
+    isRecording = false;
+    // 重置持续模式状态
+    if (isContinuousMode) {
+      isContinuousMode = false;
+      if (continuousSilenceTimer) {
+        clearTimeout(continuousSilenceTimer);
+        continuousSilenceTimer = null;
+      }
+      updateContinuousASRUI();
+    } else {
+      updateASRUI();
+    }
+    // 清除自动发送定时器
+    if (autoSendTimer) {
+      clearTimeout(autoSendTimer);
+      autoSendTimer = null;
+    }
+    // 根据错误类型显示不同的提示
+    let errorMessage = error;
+    if (error.includes('coroutine')) {
+      errorMessage = '语音识别服务内部错误，请重试';
+    } else if (error.includes('会话未激活')) {
+      errorMessage = '语音识别会话已断开，请重新开始录音';
+    } else if (error.includes('音频')) {
+      errorMessage = '音频处理出现问题，请检查麦克风';
+    } else if (error.includes('连接')) {
+      errorMessage = '网络连接问题，请检查网络';
+    }
+    // 显示错误提示
+    showVoiceChangeNotification(`语音识别: ${errorMessage}`, 'error');
+    // 清理资源
+    if (window.currentProcessor) {
+      window.currentProcessor.disconnect();
+      window.currentProcessor = null;
+    }
+    if (window.currentAudioContext) {
+      window.currentAudioContext.close();
+      window.currentAudioContext = null;
+    }
+    if (audioStream) {
+      audioStream.getTracks().forEach(track => track.stop());
+      audioStream = null;
+    }
+    mediaRecorder = null;
+  }
+  // 停顿检测处理函数 - 已禁用自动发送
+  function handleSilenceDetection(isSilent) {
+    // 禁用基于沉默检测的自动发送
+    // 现在只支持长按空格键主动触发发送
+    // 清除任何现有的自动发送定时器
+    if (autoSendTimer) {
+      clearTimeout(autoSendTimer);
+      autoSendTimer = null;
+    }
+  }
+  // 启动自动发送检测 - 已禁用
+  function startAutoSendDetection() {
+    // 禁用自动发送检测
+    console.log('🎤 自动发送检测已禁用，请使用长按空格键进行语音输入');
+    // 清除任何现有的定时器
+    if (autoSendTimer) {
+      clearTimeout(autoSendTimer);
+      autoSendTimer = null;
+    }
+  }
+  // ========== 用户档案和记忆活动更新函数 ==========
+  // 更新用户档案活动信息
+  function updateProfileActivity(activityInfo) {
+    try {
+      console.log('🔧 updateProfileActivity 被调用，参数:', activityInfo);
+      // 更新档案完成度
+      const progressFill = document.getElementById('profileProgressFill');
+      const progressText = document.getElementById('profileProgressText');
+      console.log('🔧 进度条元素:', {progressFill: !!progressFill, progressText: !!progressText});
+      if (progressFill && progressText) {
+        const completionRate = (activityInfo.completion_rate * 100).toFixed(1);
+        console.log('🔧 设置完成度为:', completionRate + '%');
+        progressFill.style.width = `${completionRate}%`;
+        progressText.textContent = `${completionRate}%`;
+      }
+      // 更新关键信息收集状态
+      const keyInfoStatus = activityInfo.key_info_status || {};
+      updateInfoStatus('nameStatus', keyInfoStatus.name);
+      updateInfoStatus('identityStatus', keyInfoStatus.identity);
+      updateInfoStatus('hobbiesStatus', keyInfoStatus.hobbies);
+      // 更新详细档案信息
+      const keyInfoSummary = activityInfo.key_info_summary || {};
+      updateProfileDetails(keyInfoSummary);
+      console.log('✅ 用户档案活动信息已更新');
+    } catch (error) {
+      console.error('❌ 更新用户档案活动信息失败:', error);
+    }
+  }
+  // 更新信息收集状态
+  function updateInfoStatus(elementId, isCollected) {
+    const element = document.getElementById(elementId);
+    console.log(`🔧 updateInfoStatus: ${elementId} = ${isCollected}, 元素存在: ${!!element}`);
+    if (element) {
+      if (isCollected) {
+        element.textContent = '已收集';
+        element.className = 'status-badge status-collected';
+        console.log(`✅ ${elementId} 设置为已收集`);
+      } else {
+        element.textContent = '待收集';
+        element.className = 'status-badge status-pending';
+        console.log(`⏳ ${elementId} 设置为待收集`);
+      }
+    } else {
+      console.error(`❌ 找不到元素: ${elementId}`);
+    }
+  }
+  // 更新详细档案信息
+  function updateProfileDetails(keyInfoSummary) {
+    const profileDetails = document.getElementById('profileDetails');
+    // 更新各项信息
+    updateProfileItem('profileNameItem', 'profileName', keyInfoSummary.name);
+    updateProfileItem('profileAgeItem', 'profileAge', keyInfoSummary.age);
+    updateProfileItem('profileLocationItem', 'profileLocation', keyInfoSummary.location);
+    updateProfileItem('profileCareerItem', 'profileCareer', keyInfoSummary.career);
+    updateProfileItem('profileInterestsItem', 'profileInterests',
+      Array.isArray(keyInfoSummary.primary_interests)
+        ? keyInfoSummary.primary_interests.join(', ')
+        : keyInfoSummary.primary_interests
+    );
+    // 如果有任何信息，显示详细信息区域
+    const hasAnyInfo = Object.values(keyInfoSummary).some(value =>
+      value !== null && value !== undefined && value !== ''
+    );
+    if (hasAnyInfo && profileDetails) {
+      profileDetails.style.display = 'block';
+    }
+  }
+  // 更新单个档案项目
+  function updateProfileItem(itemId, valueId, value) {
+    const item = document.getElementById(itemId);
+    const valueElement = document.getElementById(valueId);
+    if (item && valueElement) {
+      if (value !== null && value !== undefined && value !== '') {
+        valueElement.textContent = value;
+        item.style.display = 'flex';
+      } else {
+        item.style.display = 'none';
+      }
+    }
+  }
+  // 更新档案转换活动
+  function updateProfileConversion(activityInfo, conversionSummary) {
+    try {
+      // 更新档案活动信息
+      updateProfileActivity(activityInfo);
+      // 添加转换活动记录
+      const conversionActivity = document.getElementById('conversionActivity');
+      if (conversionActivity && conversionSummary) {
+        // 移除"暂无转换活动"提示
+        const noData = conversionActivity.querySelector('.no-data');
+        if (noData) {
+          noData.remove();
+        }
+        // 创建转换活动项
+        const activityItem = document.createElement('div');
+        activityItem.className = 'memory-item';
+        activityItem.innerHTML = `
+                        <div class="memory-type">档案转换完成</div>
+                        <div class="memory-content">
+                            成功更新 ${conversionSummary.successful_count}/${conversionSummary.total_categories} 个类别
+                            ${conversionSummary.successful_updates.length > 0 ?
+          '<br/>包含: ' + conversionSummary.successful_updates.join(', ') : ''}
+                        </div>
+                        <div class="activity-timestamp">${new Date().toLocaleTimeString()}</div>
+                    `;
+        // 插入到最前面
+        conversionActivity.insertBefore(activityItem, conversionActivity.firstChild);
+        // 限制显示的活动数量
+        const items = conversionActivity.querySelectorAll('.memory-item');
+        if (items.length > 5) {
+          items[items.length - 1].remove();
+        }
+      }
+      console.log('✅ 档案转换活动已更新');
+    } catch (error) {
+      console.error('❌ 更新档案转换活动失败:', error);
+    }
+  }
+  // 更新对话阶段信息（扩展现有函数）
+  function updateConversationStage(stageInfo) {
+    try {
+      console.log('🔧 updateConversationStage 被调用，参数:', stageInfo);
+      // 更新左侧边栏的阶段信息
+      const leftCurrentStage = document.getElementById('currentStage');
+      const leftTurnCount = document.getElementById('turnCount');
+      if (leftCurrentStage && stageInfo.stage_name) {
+        leftCurrentStage.textContent = stageInfo.stage_name;
+      }
+      if (leftTurnCount && stageInfo.turn_count !== undefined) {
+        leftTurnCount.textContent = `第 ${stageInfo.turn_count} 轮对话`;
+      }
+      // 更新右侧面板的阶段信息
+      const rightCurrentStage = document.getElementById('rightCurrentStage');
+      const rightTurnCount = document.getElementById('rightTurnCount');
+      const rightInfoCompletion = document.getElementById('rightInfoCompletion');
+      console.log('🔧 右侧面板元素:', {
+        rightCurrentStage: !!rightCurrentStage,
+        rightTurnCount: !!rightTurnCount,
+        rightInfoCompletion: !!rightInfoCompletion
+      });
+      if (rightCurrentStage && stageInfo.stage_name) {
+        rightCurrentStage.textContent = stageInfo.stage_name;
+        console.log('✅ 右侧阶段名称已更新为:', stageInfo.stage_name);
+      }
+      if (rightTurnCount && stageInfo.turn_count !== undefined) {
+        rightTurnCount.textContent = stageInfo.turn_count;
+        console.log('✅ 右侧对话轮数已更新为:', stageInfo.turn_count);
+      }
+      if (rightInfoCompletion && stageInfo.info_completion !== undefined) {
+        rightInfoCompletion.textContent = `${stageInfo.info_completion.toFixed(1)}%`;
+        console.log('✅ 右侧信息完成度已更新为:', `${stageInfo.info_completion.toFixed(1)}%`);
+      }
+      console.log('✅ 对话阶段信息已更新');
+    } catch (error) {
+      console.error('❌ 更新对话阶段信息失败:', error);
+    }
+  }
+  // 页面加载完成后初始化性能监测面板、音色选择器、语速控制器和对话阶段显示
+  document.addEventListener('DOMContentLoaded', function () {
+    console.log('⚡ 性能监测面板已初始化');
+    initVoiceSelector();
+    initSpeedControl();
+    initASRSelector();
+    initConversationStage();
+    // 初始化ASR UI
+    updateASRUI();
+    // 尝试从本地存储恢复用户数据
+    if (loadUserFromStorage()) {
+      // 如果成功恢复用户数据，隐藏登录界面并连接WebSocket
+      const loginOverlay = document.getElementById('loginOverlay');
+      if (loginOverlay) {
+        loginOverlay.style.display = 'none';
+      }
+      updateUserInfoDisplay();
+      connectWebSocket();
+      updateWelcomeMessage();
+      console.log('✅ 自动登录成功');
+      // 执行智能同步检查
+      setTimeout(() => {
+        performSmartSync();
+      }, 1000); // 延迟1秒执行，让界面先加载完成
+      // 设置定期同步检查（每10分钟检查一次）
+      setInterval(performSmartSync, 10 * 60 * 1000);
+    } else {
+      // 如果没有保存的用户数据，显示登录界面
+      const loginOverlay = document.getElementById('loginOverlay');
+      if (loginOverlay) {
+        loginOverlay.style.display = 'flex';
+      }
+      console.log('❌ 未找到保存的用户数据，显示登录界面');
+    }
+  });
+</script>
+</body>
+</html>
